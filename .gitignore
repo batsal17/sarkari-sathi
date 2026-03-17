@@ -1,3 +1,8 @@
+node_modules/
+.next/
+venv/
+.env
+*.log
 venv/
 venv_new/
 node_modules/
