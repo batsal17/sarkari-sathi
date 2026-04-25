@@ -1,7 +1,12 @@
 import os
 import sys
+import json
+import pickle
 import importlib.util
+import faiss
 import torch
+from rank_bm25 import BM25Okapi
+from langchain_huggingface import HuggingFaceEmbeddings
 
 # ==========================================
 # 1. SETUP PATHS & FORCE IMPORT
@@ -9,11 +14,8 @@ import torch
 current_dir = os.getcwd()
 sys.path.append(os.path.join(current_dir, "src"))
 
-# We explicitly point to the file to avoid the "Folder vs File" conflict
-# Checking the most likely location based on your project structure
+# Load retriever module explicitly to avoid folder/file conflicts
 retriever_path = os.path.join(current_dir, "src", "retriever.py")
-
-# If the file is actually inside a subfolder called 'retriever'
 if not os.path.exists(retriever_path):
     retriever_path = os.path.join(current_dir, "src", "retriever", "retriever.py")
 
@@ -21,13 +23,6 @@ try:
     spec = importlib.util.spec_from_file_location("retriever_module", retriever_path)
     retriever_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(retriever_module)
-    
-    # Standard Imports
-    from pinecone import Pinecone
-    from pinecone_text.sparse import BM25Encoder
-    from langchain_huggingface import HuggingFaceEmbeddings
-    from embeddings.utils import preprocess_text
-    
     print(f"✅ Successfully loaded retriever from: {retriever_path}")
 except Exception as e:
     print(f"❌ Initialization Error: {e}")
@@ -38,48 +33,75 @@ except Exception as e:
 # 2. EXECUTION BLOCK
 # ==========================================
 if __name__ == "__main__":
+
     # --- Configuration ---
-    # Using your provided key and index name
-    PINECONE_API_KEY = "pcsk_3pvNna_L47ZvPXPf5ibLzF9iSJCMoA1Lsdqgypb3bYKvMrMVsea8EdkwBF3oALKqV4hbdd"
-    INDEX_NAME = "nepali-docs-hybrid"
-    
-    print("🔄 Initializing Pinecone and Models (this may take a minute)...")
-    pc = Pinecone(api_key=PINECONE_API_KEY)
-    index = pc.Index(INDEX_NAME)
+    FAISS_STORE_DIR = os.path.join(current_dir, "src", "embeddings", "faiss_store")
+    FAISS_INDEX_PATH = os.path.join(FAISS_STORE_DIR, "faiss_index.bin")
+    CHUNKS_PATH      = os.path.join(FAISS_STORE_DIR, "chunks.json")
+    BM25_CORPUS_PATH = os.path.join(FAISS_STORE_DIR, "bm25_corpus.pkl")
 
-    # Load Dense Embeddings (Nepali Model)
-    dense_embeddings = HuggingFaceEmbeddings(
-        model_name="universalml/Nepali_Embedding_Model"
-    )
+    print("🔄 Loading FAISS index and models (this may take a minute)...")
 
-    # Load Sparse Encoder (BM25)
-    # Ensure bm25_params.json is in your root folder
-    if os.path.exists("bm25_params.json"):
-        bm25_encoder = BM25Encoder().load("bm25_params.json")
-        print("✅ BM25 Encoder loaded")
-    else:
-        print("❌ Error: 'bm25_params.json' not found in root directory.")
+    # --- Load FAISS index ---
+    if not os.path.exists(FAISS_INDEX_PATH):
+        print(f"❌ Error: FAISS index not found at {FAISS_INDEX_PATH}")
+        print("   Run ingest_script.py first to build the index.")
         sys.exit(1)
 
+    faiss_index = faiss.read_index(FAISS_INDEX_PATH)
+    print(f"✅ FAISS index loaded: {faiss_index.ntotal} vectors")
+
+    # --- Load chunk store ---
+    if not os.path.exists(CHUNKS_PATH):
+        print(f"❌ Error: chunks.json not found at {CHUNKS_PATH}")
+        sys.exit(1)
+
+    with open(CHUNKS_PATH, "r", encoding="utf-8") as f:
+        all_chunks = json.load(f)
+    print(f"✅ Chunk store loaded: {len(all_chunks)} chunks")
+
+    # --- Load BM25 model ---
+    if not os.path.exists(BM25_CORPUS_PATH):
+        print(f"❌ Error: bm25_corpus.pkl not found at {BM25_CORPUS_PATH}")
+        sys.exit(1)
+
+    with open(BM25_CORPUS_PATH, "rb") as f:
+        bm25_corpus = pickle.load(f)
+    bm25_model = BM25Okapi(bm25_corpus)
+    print("✅ BM25 model loaded")
+
+    # --- Load Dense Embeddings ---
+    if torch.backends.mps.is_available():
+        device = "mps"
+    elif torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+
+    print(f"🖥️  Using device: {device}")
+    dense_embeddings = HuggingFaceEmbeddings(
+        model_name="BAAI/bge-m3",
+        model_kwargs={"device": device},
+        encode_kwargs={"normalize_embeddings": True}
+    )
+    print("✅ Dense embeddings loaded")
+
     # --- Test Query ---
-    # Natural Nepali query for citizenship
-    query = "नागरिकता प्राप्त गर्न के के कागजात चाहिन्छ?"
+    query    = "नागरिकता प्राप्त गर्न के के कागजात चाहिन्छ?"
     doc_type = "citizenship"
-    tag = "eligibility & requirements"
-    
+
     print(f"\n🔍 Searching for: '{query}'")
-    print(f"Filter: {doc_type} | {tag}")
+    print(f"Filter: document_type='{doc_type}'")
 
     try:
-        # Call the hybrid_search function from your loaded retriever file
-        results = retriever_module.hybrid_search(
-            index=index,
+        results = retriever_module.hybrid_search_faiss(
+            faiss_index=faiss_index,
+            all_chunks=all_chunks,
+            bm25_model=bm25_model,
             query=query,
             dense_embeddings=dense_embeddings,
-            bm25_encoder=bm25_encoder,
             doc_type=doc_type,
-            tag=tag,
-            alpha=0.5, # 50/50 balance between Keyword and Semantic
+            alpha=0.5,
             top_k=3
         )
 
@@ -90,7 +112,7 @@ if __name__ == "__main__":
                 print(f"ID: {chunk_id}")
                 print(f"Content: {text[:300]}...")
         else:
-            print("⚠️ No results returned. Check if your Pinecone index actually has data.")
+            print("⚠️ No results returned. Check if your FAISS index has data.")
 
     except Exception as e:
         print(f"❌ Error during search: {e}")

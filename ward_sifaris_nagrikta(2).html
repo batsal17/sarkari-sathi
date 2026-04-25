@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>वडा सिफारिस – नागरिकता | Ward Sifaris – Citizenship</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+Devanagari:wght@300;400;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --red: #B5121B;
+  --gold: #C8962A;
+  --navy: #0B1C35;
+  --slate: #1E3050;
+  --paper: #FEFCF7;
+  --cream: #F5F0E6;
+  --border: #CEC4A0;
+  --muted: #6B6045;
+  --text: #141210;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Source Sans 3', sans-serif;
+  background: var(--cream);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.nep { font-family: 'Noto Sans Devanagari', sans-serif; }
+
+/* ── HEADER ── */
+header {
+  background: var(--navy);
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  border-bottom: 3px solid var(--gold);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.emblem {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid var(--gold);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+}
+
+.logo-text h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.1rem;
+  color: white;
+  line-height: 1.2;
+}
+.logo-text p {
+  font-size: 0.72rem;
+  color: var(--gold);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+/* Language Toggle */
+.lang-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.lang-label {
+  font-size: 0.65rem;
+  color: rgba(255,255,255,0.5);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.lang-toggle {
+  display: flex;
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.lang-btn {
+  padding: 6px 18px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: rgba(255,255,255,0.6);
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+.lang-btn.active { background: var(--red); color: white; }
+
+/* ── LAYOUT ── */
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 36px 20px 60px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+/* ── FORM PANEL ── */
+.form-panel {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.07);
+  overflow: hidden;
+  position: sticky;
+  top: 88px;
+}
+
+.panel-header {
+  background: var(--navy);
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 2px solid var(--gold);
+}
+.panel-header h2 {
+  font-family: 'Playfair Display', serif;
+  color: white;
+  font-size: 1.1rem;
+}
+.panel-header .icon { font-size: 1.3rem; }
+
+.form-body { padding: 24px; }
+
+.section-divider {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--red);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  margin: 20px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-divider:first-of-type { margin-top: 0; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-row.single { grid-template-columns: 1fr; }
+.form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.fg { display: flex; flex-direction: column; gap: 5px; }
+
+label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+input, select {
+  padding: 9px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: var(--paper);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+input:focus, select:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(181,18,27,0.08);
+  background: white;
+}
+
+.nep-input { font-family: 'Noto Sans Devanagari', sans-serif; font-size: 0.95rem; }
+
+/* Radio gender */
+.radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+.radio-opt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  padding: 7px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  transition: all 0.15s;
+  background: var(--paper);
+  user-select: none;
+}
+.radio-opt input[type=radio] { display: none; }
+.radio-opt.selected { border-color: var(--red); background: #FEF2F2; color: var(--red); font-weight: 600; }
+
+/* Generate button */
+.btn-generate {
+  width: 100%;
+  padding: 13px;
+  background: var(--red);
+  color: white;
+  border: none;
+  border-radius: 3px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  margin-top: 20px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-generate:hover { background: #8E0D14; transform: translateY(-1px); box-shadow: 0 4px 18px rgba(181,18,27,0.3); }
+
+.error-msg {
+  display: none;
+  background: #FEF2F2;
+  border: 1px solid #F9A8A8;
+  border-radius: 3px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  color: #991B1B;
+  margin-bottom: 14px;
+}
+.error-msg.show { display: block; }
+
+/* ── OUTPUT PANEL ── */
+.output-panel { display: flex; flex-direction: column; gap: 14px; }
+
+.output-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.output-toolbar h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.2rem;
+  color: var(--navy);
+}
+.toolbar-btns { display: flex; gap: 8px; }
+
+.btn-sm {
+  padding: 8px 16px;
+  border-radius: 3px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid var(--border);
+  background: white;
+  color: var(--navy);
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-sm:hover { border-color: var(--navy); }
+.btn-sm.gold { background: var(--gold); color: white; border-color: var(--gold); }
+.btn-sm.gold:hover { background: #A67A1E; }
+
+/* ── LETTER ── */
+.letter-wrap {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.12);
+  padding: 60px 72px 64px;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Libre Baskerville', serif;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: #111;
+  min-height: 600px;
+}
+
+.letter-wrap.nep-letter {
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: 14px;
+  line-height: 2;
+}
+
+/* Watermark */
+.letter-wrap::before {
+  content: 'नेपाल';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%) rotate(-30deg);
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: 9rem;
+  color: rgba(181,18,27,0.04);
+  pointer-events: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Top rule bar */
+.letter-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 5px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--gold) 50%, var(--red) 100%);
+}
+
+.letter-content { position: relative; z-index: 1; }
+
+/* ── HEADER: Emblem + centred govt text ── */
+.ltr-header { margin-bottom: 0; }
+
+.ltr-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 14px;
+}
+
+.nepal-emblem-img {
+  width: 82px;
+  height: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.emblem-fallback {
+  width: 82px; height: 82px;
+  border-radius: 50%;
+  background: #f5f0e6;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  flex-shrink: 0;
+}
+
+.ltr-govt-text {
+  flex: 1;
+  text-align: center;
+}
+
+.ltr-govt-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--navy);
+  font-family: 'Noto Sans Devanagari', 'Libre Baskerville', serif;
+  line-height: 1.3;
+}
+
+.ltr-office-line {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-top: 5px;
+  line-height: 1.4;
+}
+
+.ltr-district-line {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.ltr-header-rule {
+  height: 2px;
+  background: var(--navy);
+  margin-bottom: 0;
+}
+
+/* ── REF + DATE row (right-aligned date, left ref) ── */
+.ltr-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  margin-top: 22px;
+  margin-bottom: 22px;
+  color: #222;
+  line-height: 1.6;
+}
+
+.ltr-meta-right { text-align: right; }
+
+/* ── TO address block (left-aligned) ── */
+.ltr-to {
+  margin-bottom: 20px;
+  line-height: 1.8;
+  font-size: 0.92rem;
+}
+
+/* ── SUBJECT (centred, bold, underlined) ── */
+.ltr-subject {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #111;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+/* ── SALUTATION ── */
+.ltr-salutation {
+  margin-bottom: 16px;
+  font-size: 0.92rem;
+}
+
+/* ── BODY paragraphs (justified, indented first line) ── */
+.ltr-body {
+  margin-bottom: 10px;
+}
+
+.ltr-body p {
+  margin-bottom: 16px;
+  text-align: justify;
+  text-indent: 40px;
+  line-height: 1.95;
+}
+
+.ltr-body p:last-child {
+  text-indent: 0;
+  margin-bottom: 0;
+}
+
+/* ── SIGNATORY (right-aligned block) ── */
+.ltr-signatory {
+  margin-top: 52px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ltr-sig-right {
+  text-align: center;
+  min-width: 220px;
+}
+
+.sig-line-box {
+  width: 220px;
+  border-bottom: 1px solid #333;
+  height: 64px;
+  margin: 0 auto 8px auto;
+}
+
+.sig-name-text {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #111;
+}
+
+.sig-post-text {
+  font-size: 0.82rem;
+  color: #333;
+  margin-top: 2px;
+}
+
+.sig-office-text {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 30px;
+  text-align: center;
+  color: var(--muted);
+  gap: 16px;
+  background: white;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  min-height: 400px;
+}
+.empty-state .big-icon { font-size: 3rem; opacity: 0.4; }
+.empty-state h4 { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--navy); opacity: 0.6; }
+.empty-state p { font-size: 0.85rem; max-width: 280px; opacity: 0.7; line-height: 1.6; }
+
+/* Loading overlay */
+.loading-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(11,28,53,0.8);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 18px;
+}
+.loading-overlay.show { display: flex; }
+.spinner {
+  width: 44px; height: 44px;
+  border: 4px solid rgba(255,255,255,0.15);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { color: white; font-size: 0.9rem; letter-spacing: 2px; font-weight: 300; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--navy);
+  color: white;
+  padding: 11px 20px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  border-left: 4px solid var(--gold);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s;
+  z-index: 500;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* Responsive */
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; }
+  .form-panel { position: static; }
+  .letter-wrap { padding: 30px 22px; }
+  header { padding: 0 16px; }
+  .form-row { grid-template-columns: 1fr; }
+  .form-row.three { grid-template-columns: 1fr; }
+  .ltr-signatory { flex-direction: column; align-items: flex-start; gap: 28px; }
+}
+
+@media print {
+  header, .form-panel, .output-toolbar, .loading-overlay, .toast { display: none !important; }
+  body { background: white; }
+  .wrap { display: block; padding: 0; }
+  .letter-wrap { box-shadow: none; border: none; padding: 30px; }
+}
+
+/* Fade in */
+.fade-in { animation: fadeIn 0.45s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">GENERATING LETTER...</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="emblem">🏔️</div>
+    <div class="logo-text">
+      <h1 id="hdr-title">Ward Office Recommendation System</h1>
+      <p id="hdr-sub">E-Governance · Nepal Government · Citizenship Sifaris</p>
+    </div>
+  </div>
+  <div class="lang-wrap">
+    <div class="lang-label">Language / भाषा</div>
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')">English</button>
+      <button class="lang-btn" onclick="setLang('np')">नेपाली</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== FORM PANEL ===== -->
+  <div class="form-panel">
+    <div class="panel-header">
+      <span class="icon">✍️</span>
+      <h2 id="form-heading">Fill in the Details</h2>
+    </div>
+    <div class="form-body">
+
+      <div class="error-msg" id="error-msg">⚠️ Please fill in all required fields.</div>
+
+      <!-- WARD OFFICE INFO -->
+      <div class="section-divider" id="sec1">🏛️ Ward Office Information</div>
+      <div class="form-row three">
+        <div class="fg">
+          <label id="lbl-ward-no">Ward No.</label>
+          <input type="number" id="ward-no" min="1" max="35" placeholder="e.g. 5">
+        </div>
+        <div class="fg" style="grid-column: span 2;">
+          <label id="lbl-palika">Municipality / Gaunpalika Name</label>
+          <input type="text" id="palika-name" placeholder="e.g. Kathmandu Metropolitan City">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="fg">
+          <label id="lbl-district">District</label>
+          <input type="text" id="district" placeholder="e.g. Kathmandu">
+        </div>
+        <div class="fg">
+          <label id="lbl-date">Date (मिति)</label>
+          <input type="date" id="letter-date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="fg">
+          <label id="lbl-palika-type">Office Type</label>
+          <select id="palika-type">
+            <option value="nagarpalika" data-en="Municipality (Nagarpalika)" data-np="नगरपालिका">Municipality (Nagarpalika)</option>
+            <option value="gaupalika" data-en="Rural Municipality (Gaunpalika)" data-np="गाउँपालिका">Rural Municipality (Gaunpalika)</option>
+            <option value="mahanagarpalika" data-en="Metropolitan City" data-np="महानगरपालिका">Metropolitan City</option>
+            <option value="upamahanagarpalika" data-en="Sub-Metropolitan City" data-np="उपमहानगरपालिका">Sub-Metropolitan City</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label id="lbl-to-district">To: District Administration Office, District</label>
+          <input type="text" id="to-district" placeholder="e.g. Kathmandu">
+        </div>
+      </div>
+
+      <!-- APPLICANT'S PARENTS -->
+      <div class="section-divider" id="sec2">👨‍👩‍👦 Parents' Information</div>
+      <div class="form-row">
+        <div class="fg">
+          <label id="lbl-father">Father's Full Name</label>
+          <input type="text" id="father-name" placeholder="e.g. Ram Bahadur Thapa">
+        </div>
+        <div class="fg">
+          <label id="lbl-mother">Mother's Full Name</label>
+          <input type="text" id="mother-name" placeholder="e.g. Sita Devi Thapa">
+        </div>
+      </div>
+
+      <!-- APPLICANT -->
+      <div class="section-divider" id="sec3">🪪 Applicant's Information</div>
+      <div class="form-row single">
+        <div class="fg">
+          <label id="lbl-app-name">Applicant's Full Name</label>
+          <input type="text" id="app-name" placeholder="e.g. Hari Bahadur Thapa">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="fg">
+          <label id="lbl-gender">Gender</label>
+          <div class="radio-group" id="gender-group">
+            <label class="radio-opt selected" onclick="selectGender(this, 'Mr.')">
+              <input type="radio" name="gender" value="Mr."> <span id="g-mr">Mr. (श्री)</span>
+            </label>
+            <label class="radio-opt" onclick="selectGender(this, 'Mrs.')">
+              <input type="radio" name="gender" value="Mrs."> <span id="g-mrs">Mrs. (श्रीमती)</span>
+            </label>
+            <label class="radio-opt" onclick="selectGender(this, 'Miss')">
+              <input type="radio" name="gender" value="Miss"> <span id="g-miss">Miss (कुमारी)</span>
+            </label>
+          </div>
+        </div>
+        <div class="fg">
+          <label id="lbl-relation">Relation to Parents</label>
+          <select id="relation">
+            <option value="son" data-en="Son (छोरा)" data-np="छोरा">Son (छोरा)</option>
+            <option value="daughter" data-en="Daughter (छोरी)" data-np="छोरी">Daughter (छोरी)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row single">
+        <div class="fg">
+          <label id="lbl-app-ward">Residing Ward No.</label>
+          <input type="number" id="app-ward" min="1" max="35" placeholder="e.g. 5">
+        </div>
+      </div>
+
+      <!-- SIGNATORY -->
+      <div class="section-divider" id="sec4">✒️ Signatory (Ward Office)</div>
+      <div class="form-row">
+        <div class="fg">
+          <label id="lbl-sign-name">Chairperson / Secretary Full Name</label>
+          <input type="text" id="sign-name" placeholder="e.g. Ganesh Prasad Sharma">
+        </div>
+        <div class="fg">
+          <label id="lbl-sign-post">Designation</label>
+          <select id="sign-post">
+            <option value="Ward Chairperson" data-en="Ward Chairperson" data-np="वडा अध्यक्ष">Ward Chairperson</option>
+            <option value="Ward Secretary" data-en="Ward Secretary" data-np="वडा सचिव">Ward Secretary</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-generate" onclick="generateLetter()">
+        <span>📄</span> <span id="btn-gen-text">Generate Official Letter</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== OUTPUT PANEL ===== -->
+  <div class="output-panel">
+    <div class="output-toolbar" id="output-toolbar" style="display:none;">
+      <h3 id="out-heading">📄 Official Draft</h3>
+      <div class="toolbar-btns">
+        <button class="btn-sm" onclick="copyLetter()" id="btn-copy">📋 Copy Text</button>
+        <button class="btn-sm gold" onclick="window.print()" id="btn-print">🖨️ Print / PDF</button>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="empty-state">
+      <div class="big-icon">📜</div>
+      <h4 id="es-title">Your letter will appear here</h4>
+      <p id="es-sub">Fill in the form on the left and click "Generate Official Letter" to create a formatted recommendation letter.</p>
+    </div>
+
+    <!-- Letter -->
+    <div class="letter-wrap" id="letter-wrap" style="display:none;">
+      <div class="letter-content" id="letter-content"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let lang = 'en';
+let selectedGenderPrefix = 'Mr.';
+
+// ── TRANSLATIONS ──
+const T = {
+  en: {
+    hdrTitle: 'Ward Office Recommendation System',
+    hdrSub: 'E-Governance · Nepal Government · Citizenship Sifaris',
+    formHeading: 'Fill in the Details',
+    sec1: '🏛️ Ward Office Information',
+    sec2: '👨‍👩‍👦 Parents\' Information',
+    sec3: '🪪 Applicant\'s Information',
+    sec4: '✒️ Signatory',
+    lblWardNo: 'Ward No.',
+    lblPalika: 'Municipality / Gaunpalika Name',
+    lblDistrict: 'District',
+    lblDate: 'Date (मिति)',
+    lblPalikaType: 'Office Type',
+    lblToDistrict: 'To: District Admin. Office, District',
+    lblFather: 'Father\'s Full Name',
+    lblMother: 'Mother\'s Full Name',
+    lblAppName: 'Applicant\'s Full Name',
+    lblGender: 'Gender',
+    lblRelation: 'Relation to Parents',
+    lblAppWard: 'Residing Ward No.',
+    lblSignName: 'Chairperson / Secretary Full Name',
+    lblSignPost: 'Designation',
+    btnGen: 'Generate Official Letter',
+    errorMsg: '⚠️ Please fill in all required fields.',
+    loading: 'GENERATING LETTER...',
+    outHeading: '📄 Official Draft',
+    btnCopy: '📋 Copy Text',
+    btnPrint: '🖨️ Print / PDF',
+    esTitle: 'Your letter will appear here',
+    esSub: 'Fill in the form and click "Generate Official Letter" to create the formatted draft.',
+    toastCopied: '✅ Letter text copied!',
+    gMr: 'Mr. (श्री)', gMrs: 'Mrs. (श्रीमती)', gMiss: 'Miss (कुमारी)',
+  },
+  np: {
+    hdrTitle: 'वडा कार्यालय सिफारिस प्रणाली',
+    hdrSub: 'ई-गभर्नेन्स · नेपाल सरकार · नागरिकता सिफारिस',
+    formHeading: 'विवरण भर्नुहोस्',
+    sec1: '🏛️ वडा कार्यालयको जानकारी',
+    sec2: '👨‍👩‍👦 अभिभावकको जानकारी',
+    sec3: '🪪 निवेदकको जानकारी',
+    sec4: '✒️ हस्ताक्षरकर्ता',
+    lblWardNo: 'वडा नं.',
+    lblPalika: 'नगरपालिका / गाउँपालिकाको नाम',
+    lblDistrict: 'जिल्ला',
+    lblDate: 'मिति',
+    lblPalikaType: 'कार्यालयको प्रकार',
+    lblToDistrict: 'प्रति: जिल्ला प्रशासन कार्यालय, जिल्ला',
+    lblFather: 'बुबाको पूरा नाम',
+    lblMother: 'आमाको पूरा नाम',
+    lblAppName: 'निवेदकको पूरा नाम',
+    lblGender: 'लिङ्ग',
+    lblRelation: 'अभिभावकसँग सम्बन्ध',
+    lblAppWard: 'बसोबास वडा नं.',
+    lblSignName: 'वडा अध्यक्ष / सचिवको पूरा नाम',
+    lblSignPost: 'पद',
+    btnGen: 'आधिकारिक पत्र तयार गर्नुहोस्',
+    errorMsg: '⚠️ कृपया सबै अनिवार्य फिल्ड भर्नुहोस्।',
+    loading: 'पत्र तयार गर्दै...',
+    outHeading: '📄 आधिकारिक मस्यौदा',
+    btnCopy: '📋 प्रतिलिपि गर्नुहोस्',
+    btnPrint: '🖨️ प्रिन्ट / PDF',
+    esTitle: 'तपाईंको पत्र यहाँ देखिनेछ',
+    esSub: 'फारम भर्नुहोस् र "आधिकारिक पत्र तयार गर्नुहोस्" बटन थिच्नुहोस्।',
+    toastCopied: '✅ पत्र प्रतिलिपि भयो!',
+    gMr: 'श्री', gMrs: 'श्रीमती', gMiss: 'कुमारी',
+  }
+};
+
+// ── LANGUAGE ──
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('.lang-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i===0 && l==='en') || (i===1 && l==='np'));
+  });
+  const t = T[l];
+  const s = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };
+  s('hdr-title', t.hdrTitle); s('hdr-sub', t.hdrSub);
+  s('form-heading', t.formHeading);
+  s('sec1', t.sec1); s('sec2', t.sec2); s('sec3', t.sec3); s('sec4', t.sec4);
+  s('lbl-ward-no', t.lblWardNo); s('lbl-palika', t.lblPalika);
+  s('lbl-district', t.lblDistrict); s('lbl-date', t.lblDate);
+  s('lbl-palika-type', t.lblPalikaType); s('lbl-to-district', t.lblToDistrict);
+  s('lbl-father', t.lblFather); s('lbl-mother', t.lblMother);
+  s('lbl-app-name', t.lblAppName); s('lbl-gender', t.lblGender);
+  s('lbl-relation', t.lblRelation); s('lbl-app-ward', t.lblAppWard);
+  s('lbl-sign-name', t.lblSignName); s('lbl-sign-post', t.lblSignPost);
+  s('btn-gen-text', t.btnGen);
+  s('error-msg', t.errorMsg);
+  s('loading-text', t.loading);
+  s('out-heading', t.outHeading);
+  s('btn-copy', t.btnCopy); s('btn-print', t.btnPrint);
+  s('es-title', t.esTitle); s('es-sub', t.esSub);
+  s('g-mr', t.gMr); s('g-mrs', t.gMrs); s('g-miss', t.gMiss);
+
+  // select options
+  document.querySelectorAll('select option[data-en]').forEach(opt => {
+    opt.textContent = l === 'en' ? opt.dataset.en : opt.dataset.np;
+  });
+
+  // Update letter font if already generated
+  const lw = document.getElementById('letter-wrap');
+  if (lw.style.display !== 'none') {
+    lw.classList.toggle('nep-letter', l === 'np');
+  }
+}
+
+// ── GENDER SELECT ──
+function selectGender(el, prefix) {
+  selectedGenderPrefix = prefix;
+  document.querySelectorAll('.radio-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// ── INIT ──
+window.onload = () => {
+  document.getElementById('letter-date').valueAsDate = new Date();
+};
+
+// ── VALIDATE & GENERATE ──
+async function generateLetter() {
+  const required = {
+    'ward-no': true, 'palika-name': true, 'district': true,
+    'to-district': true, 'father-name': true, 'mother-name': true,
+    'app-name': true, 'app-ward': true,
+    'sign-name': true,
+  };
+
+  let missing = false;
+  Object.keys(required).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el.value.trim()) { el.style.borderColor = 'var(--red)'; missing = true; }
+    else el.style.borderColor = '';
+  });
+
+  if (missing) { document.getElementById('error-msg').classList.add('show'); return; }
+  document.getElementById('error-msg').classList.remove('show');
+
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('loading-text').textContent =
+    lang === 'np' ? 'अनुवाद गर्दै र पत्र तयार गर्दै...' : 'GENERATING LETTER...';
+
+  try {
+    if (lang === 'np') {
+      // Translate all user-entered text fields to Nepali via Claude API
+      const g = id => document.getElementById(id).value.trim();
+      const fieldsToTranslate = {
+        palika:     g('palika-name'),
+        district:   g('district'),
+        toDistrict: g('to-district'),
+        fatherName: g('father-name'),
+        motherName: g('mother-name'),
+        appName:    g('app-name'),
+        signName:   g('sign-name'),
+      };
+
+      const prompt = `You are a translator for Nepali government documents.
+Translate the following field values from English to Nepali (Devanagari script).
+Return ONLY a valid JSON object with the same keys and translated values.
+Do not add any explanation, markdown, or extra text — just the raw JSON.
+If a value is already in Nepali/Devanagari, keep it as-is.
+Names of people should be transliterated phonetically into Devanagari (e.g. "Ram Thapa" → "राम थापा").
+Place names should use standard Nepali spellings where known, otherwise transliterate.
+
+Fields:
+${JSON.stringify(fieldsToTranslate, null, 2)}`;
+
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+
+      const data = await response.json();
+      const rawText = data.content.map(b => b.text || '').join('').trim();
+      // Strip possible markdown fences
+      const cleaned = rawText.replace(/^```json|^```|```$/gm, '').trim();
+      const translated = JSON.parse(cleaned);
+
+      // Inject translated values back into the form fields temporarily
+      window._translatedFields = translated;
+    } else {
+      window._translatedFields = null;
+    }
+
+    document.getElementById('loading').classList.remove('show');
+    buildLetter();
+
+  } catch (err) {
+    console.error('Translation error:', err);
+    // Fallback: build letter with original values
+    window._translatedFields = null;
+    document.getElementById('loading').classList.remove('show');
+    buildLetter();
+  }
+}
+
+// ── BUILD LETTER ──
+function buildLetter() {
+  const g = id => document.getElementById(id).value.trim();
+  const tr = window._translatedFields || {};
+
+  // Use translated values if available (Nepali mode), otherwise use raw input
+  const wardNo     = g('ward-no');
+  const palika     = tr.palika     || g('palika-name');
+  const district   = tr.district   || g('district');
+  const dateRaw    = g('letter-date');
+  const palikaType = document.getElementById('palika-type');
+  const palikaTypeVal = lang === 'np'
+    ? palikaType.options[palikaType.selectedIndex].dataset.np
+    : palikaType.options[palikaType.selectedIndex].dataset.en;
+  const toDistrict = tr.toDistrict || g('to-district');
+  const fatherName = tr.fatherName || g('father-name');
+  const motherName = tr.motherName || g('mother-name');
+  const appName    = tr.appName    || g('app-name');
+  const appWard    = g('app-ward');
+  const signName   = tr.signName   || g('sign-name');
+  const signPostEl = document.getElementById('sign-post');
+  const signPost   = lang === 'np'
+    ? signPostEl.options[signPostEl.selectedIndex].dataset.np
+    : signPostEl.options[signPostEl.selectedIndex].dataset.en;
+  const relationEl = document.getElementById('relation');
+  const relation   = relationEl.options[relationEl.selectedIndex].value;
+
+  const isNep  = lang === 'np';
+  const dateStr = formatDate(dateRaw, isNep);
+
+  const genderMap = {
+    'Mr.':  isNep ? 'श्री'     : 'Mr.',
+    'Mrs.': isNep ? 'श्रीमती' : 'Mrs.',
+    'Miss': isNep ? 'कुमारी'  : 'Miss',
+  };
+  const gPrefix = genderMap[selectedGenderPrefix];
+
+  // The Nepal emblem from Wikimedia (public domain / CC-BY-SA)
+  const emblemURL = 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Emblem_of_Nepal.svg/240px-Emblem_of_Nepal.svg.png';
+
+  // ── shared header HTML (used by both languages) ──
+  const makeHeader = (govtName, officeLine, districtLine) => `
+    <div class="ltr-header">
+      <div class="ltr-header-inner">
+        <img src="${emblemURL}" class="nepal-emblem-img" alt="Nepal Government Emblem"
+             onerror="this.style.display='none';document.getElementById('emblem-fallback').style.display='flex';">
+        <div id="emblem-fallback" class="emblem-fallback" style="display:none;">
+          <div class="emblem-circle">🏔️</div>
+        </div>
+        <div class="ltr-govt-text">
+          <div class="ltr-govt-name">${govtName}</div>
+          <div class="ltr-office-line">${officeLine}</div>
+          <div class="ltr-district-line">${districtLine}</div>
+        </div>
+      </div>
+      <div class="ltr-header-rule"></div>
+    </div>
+  `;
+
+  // ── signatory block (right-aligned, no seal) ──
+  const makeSignatory = (sigLabel) => `
+    <div class="ltr-signatory">
+      <div class="ltr-sig-right">
+        <div class="sig-line-box"></div>
+        <div class="sig-name-text">${signName}</div>
+        <div class="sig-post-text">${signPost}</div>
+        <div class="sig-office-text">${isNep ? `वडा नं. ${wardNo}, ${palika} ${palikaTypeVal}` : `Ward No. ${wardNo}, ${palika} ${palikaTypeVal}`}</div>
+      </div>
+    </div>
+  `;
+
+  let html;
+
+  if (isNep) {
+    const officeName = `वडा नं. ${wardNo}, ${palika} ${palikaTypeVal}`;
+    const childPhrase = relation === 'son' ? 'का छोरा' : 'की छोरी';
+    html = `
+      ${makeHeader('नेपाल सरकार', officeName, `जिल्ला: ${district}`)}
+
+      <div class="ltr-meta nep">
+        <span>पत्र सं.: ______/______</span>
+        <div class="ltr-meta-right">
+          <div>मिति: <strong>${dateStr}</strong></div>
+        </div>
+      </div>
+
+      <div class="ltr-to nep">
+        श्री जिल्ला प्रशासन कार्यालय<br>
+        जिल्ला: <strong>${toDistrict}</strong>
+      </div>
+
+      <div class="ltr-subject nep">विषय: नागरिकता सिफारिस सम्बन्धमा।</div>
+
+      <div class="ltr-salutation nep">महोदय,</div>
+
+      <div class="ltr-body nep">
+        <p>
+          यस वडामा स्थायी बसोबास गर्ने श्री <strong>${fatherName}</strong> र श्रीमती <strong>${motherName}</strong>
+          ${childPhrase} <strong>${gPrefix} ${appName}</strong> हाल यस वडा नं. <strong>${appWard}</strong> मा
+          बसोबास गर्दै आइरहनु भएको छ।
+        </p>
+        <p>
+          उहाँ नेपाली नागरिक भएको र नागरिकता प्रमाणपत्र बनाउन योग्य भएकोले आवश्यक छानबिन गरी
+          नागरिकता प्रदान गरिदिनुहुन सिफारिस गरिन्छ।
+        </p>
+        <p>धन्यवाद।</p>
+      </div>
+
+      ${makeSignatory('हस्ताक्षर')}
+    `;
+  } else {
+    const officeName = `Ward No. ${wardNo}, ${palika} ${palikaTypeVal}`;
+    html = `
+      ${makeHeader('Government of Nepal', officeName, `District: ${district}`)}
+
+      <div class="ltr-meta">
+        <span>Letter No.: ______/______</span>
+        <div class="ltr-meta-right">
+          <div>Date: <strong>${dateStr}</strong></div>
+        </div>
+      </div>
+
+      <div class="ltr-to">
+        To,<br>
+        The District Administration Office,<br>
+        District: <strong>${toDistrict}</strong>
+      </div>
+
+      <div class="ltr-subject">Subject: Regarding Citizenship Recommendation.</div>
+
+      <div class="ltr-salutation">Sir/Madam,</div>
+
+      <div class="ltr-body">
+        <p>
+          <strong>${gPrefix} ${appName}</strong>,
+          ${relation === 'son' ? 'son' : 'daughter'} of Mr. <strong>${fatherName}</strong> and Mrs. <strong>${motherName}</strong>,
+          a permanent resident of this ward, has been currently residing in Ward No. <strong>${appWard}</strong> of this ward office.
+        </p>
+        <p>
+          As he/she is a Nepali citizen and is eligible to obtain a citizenship certificate,
+          it is hereby recommended that necessary verification be carried out and a citizenship
+          certificate be granted accordingly.
+        </p>
+        <p>Thank you.</p>
+      </div>
+
+      ${makeSignatory('Signature')}
+    `;
+  }
+
+  const lw = document.getElementById('letter-wrap');
+  const lc = document.getElementById('letter-content');
+  lc.innerHTML = html;
+  lw.classList.toggle('nep-letter', isNep);
+  lw.style.display = 'block';
+  lw.classList.add('fade-in');
+
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('output-toolbar').style.display = 'flex';
+
+  // Scroll to output on mobile
+  if (window.innerWidth < 860) {
+    lw.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+// ── AD TO BS (Bikram Sambat) CONVERTER ──
+function adToBS(adDate) {
+  // Lookup table: BS year → [total AD days since BS start, days in each month]
+  // BS year starts mid-April. Each row: [year, days-offset-from-1943-Apr-14, m1..m12]
+  const bsData = {
+    2000:[30,32,31,32,31,30,30,30,29,29,30,31],2001:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2002:[31,31,32,32,31,30,30,29,30,29,30,30],2003:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2004:[30,32,31,32,31,30,30,30,29,30,29,31],2005:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2006:[31,31,32,32,31,30,30,29,30,29,30,30],2007:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2008:[31,31,31,32,31,31,29,30,30,29,29,31],2009:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2010:[31,31,32,32,31,30,30,29,30,29,30,30],2011:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2012:[31,31,31,32,31,31,29,30,30,29,30,30],2013:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2014:[31,31,32,32,31,30,30,29,30,29,30,30],2015:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2016:[31,31,31,32,31,31,29,30,30,29,30,30],2017:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2018:[31,31,32,32,31,30,30,29,30,29,30,30],2019:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2020:[31,31,31,32,31,31,30,29,30,29,30,30],2021:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2022:[31,31,32,32,31,30,30,29,30,29,30,30],2023:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2024:[31,31,31,32,31,31,30,29,30,29,30,30],2025:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2026:[31,31,32,32,31,30,30,29,30,29,30,30],2027:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2028:[31,31,31,32,31,31,30,29,30,29,30,30],2029:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2030:[31,31,32,32,31,30,30,29,30,29,30,30],2031:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2032:[31,31,31,32,31,31,30,29,30,29,30,30],2033:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2034:[31,31,32,32,31,30,30,29,30,29,30,30],2035:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2036:[31,31,31,32,31,31,30,29,30,29,30,30],2037:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2038:[31,31,32,32,31,30,30,29,30,29,30,30],2039:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2040:[31,31,31,32,31,31,30,29,30,29,30,30],2041:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2042:[31,31,32,32,31,30,30,29,30,29,30,30],2043:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2044:[31,31,31,32,31,31,30,29,30,29,30,30],2045:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2046:[31,31,32,32,31,30,30,29,30,29,30,30],2047:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2048:[31,31,31,32,31,31,30,29,30,29,30,30],2049:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2050:[31,31,32,32,31,30,30,29,30,29,30,30],2051:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2052:[31,31,31,32,31,31,30,29,30,29,30,30],2053:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2054:[31,31,32,32,31,30,30,29,30,29,30,30],2055:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2056:[31,31,31,32,31,31,30,29,30,29,30,30],2057:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2058:[31,31,32,32,31,30,30,29,30,29,30,30],2059:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2060:[31,31,31,32,31,31,30,29,30,29,30,30],2061:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2062:[31,31,32,32,31,30,30,29,30,29,30,30],2063:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2064:[31,31,31,32,31,31,30,29,30,29,30,30],2065:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2066:[31,31,32,32,31,30,30,29,30,29,30,30],2067:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2068:[31,31,31,32,31,31,30,29,30,29,30,30],2069:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2070:[31,31,32,32,31,30,30,29,30,29,30,30],2071:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2072:[31,31,31,32,31,31,30,29,30,29,30,30],2073:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2074:[31,31,32,32,31,30,30,29,30,29,30,30],2075:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2076:[31,31,31,32,31,31,30,29,30,29,30,30],2077:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2078:[31,31,32,32,31,30,30,29,30,29,30,30],2079:[31,32,31,32,31,30,30,30,29,29,30,31],
+    2080:[31,31,31,32,31,31,30,29,30,29,30,30],2081:[31,31,32,31,31,31,30,29,30,29,30,30],
+    2082:[31,31,32,32,31,30,30,29,30,29,30,30],2083:[31,32,31,32,31,30,30,30,29,29,30,31],
+  };
+
+  // Reference: BS 2000 Baisakh 1 = AD 1943 April 14
+  const refAD = new Date(1943, 3, 14); // months are 0-indexed
+  const diffMs = adDate - refAD;
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  let bsYear = 2000, bsMonth = 1, bsDay = 1;
+  let daysLeft = diffDays;
+
+  for (let y = 2000; y <= 2083; y++) {
+    if (!bsData[y]) break;
+    const totalDaysInYear = bsData[y].reduce((a, b) => a + b, 0);
+    if (daysLeft < totalDaysInYear) {
+      bsYear = y;
+      for (let m = 0; m < 12; m++) {
+        if (daysLeft < bsData[y][m]) {
+          bsMonth = m + 1;
+          bsDay = daysLeft + 1;
+          break;
+        }
+        daysLeft -= bsData[y][m];
+      }
+      break;
+    }
+    daysLeft -= totalDaysInYear;
+  }
+
+  return { year: bsYear, month: bsMonth, day: bsDay };
+}
+
+// Convert number to Nepali (Devanagari) numerals
+function toNepaliNumerals(n) {
+  const nepDigits = ['०','१','२','३','४','५','६','७','८','९'];
+  return String(n).split('').map(c => /[0-9]/.test(c) ? nepDigits[parseInt(c)] : c).join('');
+}
+
+// ── FORMAT DATE ──
+function formatDate(d, isNep) {
+  if (!d) return '____';
+  const dt = new Date(d + 'T00:00:00'); // avoid timezone shift
+  if (isNep) {
+    const bs = adToBS(dt);
+    const nepMonths = [
+      'बैशाख','जेठ','असार','श्रावण','भाद्र','आश्विन',
+      'कार्तिक','मंसिर','पुष','माघ','फाल्गुन','चैत्र'
+    ];
+    const day   = toNepaliNumerals(bs.day);
+    const month = nepMonths[bs.month - 1];
+    const year  = toNepaliNumerals(bs.year);
+    return `${day} ${month} ${year} (वि.सं.)`;
+  }
+  const months_en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return `${dt.getDate()} ${months_en[dt.getMonth()]} ${dt.getFullYear()} (A.D.)`;
+}
+
+// ── COPY ──
+function copyLetter() {
+  const text = document.getElementById('letter-content').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast(T[lang].toastCopied);
+  });
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

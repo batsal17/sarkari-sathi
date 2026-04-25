@@ -1,11 +1,7 @@
-node_modules/
-.next/
 venv/
-.env
-*.log
-venv/
-venv_new/
-node_modules/
 __pycache__/
 *.pyc
-.env
+pro.env
+*.env
+node_modules/
+package-lock.json

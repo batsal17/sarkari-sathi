@@ -1,14 +1,17 @@
 import os
+import json
+import pickle
+import numpy as np
+import faiss
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
 from dotenv import load_dotenv
-from pinecone import Pinecone
-from pinecone_text.sparse import BM25Encoder
+from rank_bm25 import BM25Okapi
 from langchain_huggingface import HuggingFaceEmbeddings
-from generator.generator import rag_chat, clear_chat_history
-from retriever.retriever import initialize_reranker
+from src.generator.generator import rag_chat, clear_chat_history
+from src.retriever.retriever import initialize_reranker
 import torch
 
 # ============================================
@@ -16,47 +19,62 @@ import torch
 # ============================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(dotenv_path=os.path.join(BASE_DIR, "../.env"))
+load_dotenv(dotenv_path=os.path.join(BASE_DIR, "../../.env"))
 
-PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
-if not PINECONE_API_KEY:
-    raise ValueError("Please set the PINECONE_API_KEY in your .env file!")
+FAISS_STORE_DIR = os.path.join(BASE_DIR, "../embeddings/faiss_store")
+FAISS_INDEX_PATH = os.path.join(FAISS_STORE_DIR, "faiss_index.bin")
+CHUNKS_PATH = os.path.join(FAISS_STORE_DIR, "chunks.json")
+BM25_CORPUS_PATH = os.path.join(FAISS_STORE_DIR, "bm25_corpus.pkl")
 
-print("🚀 Initializing DocsGuide API...")
-print(f"📊 GPU Available: {torch.cuda.is_available()}")
-if torch.cuda.is_available():
-    print(f"🎮 GPU Device: {torch.cuda.get_device_name(0)}")
-
-# 1. Connect to Pinecone
-print("📌 Connecting to Pinecone...")
-INDEX_NAME = "nepali-docs-hybrid"
-pc = Pinecone(api_key=PINECONE_API_KEY)
-index = pc.Index(INDEX_NAME)
-print(f"✅ Connected to Pinecone index: {INDEX_NAME}")
-
-# 2. Load Dense Embeddings (GPU accelerated if available)
-print("🔤 Loading dense embeddings...")
-model_kwargs = {'device': 'cuda' if torch.cuda.is_available() else 'cpu'}
-encode_kwargs = {'normalize_embeddings': True}
-dense_embeddings = HuggingFaceEmbeddings(
-    model_name="universalml/Nepali_Embedding_Model",
-    model_kwargs=model_kwargs,
-    encode_kwargs=encode_kwargs
-)
-print(f"✅ Dense embeddings loaded on {model_kwargs['device']}")
-
-# 3. Load BM25 Encoder
-print("📝 Loading BM25 encoder...")
-bm25_encoder = BM25Encoder()
-bm25_path = os.path.join(BASE_DIR, "../embeddings/bm25_params.json")
-
-if os.path.exists(bm25_path):
-    bm25_encoder.load(bm25_path)
-    print("✅ BM25 encoder loaded")
+# Determine best available device
+if torch.backends.mps.is_available():
+    DEVICE = "mps"
+elif torch.cuda.is_available():
+    DEVICE = "cuda"
 else:
-    print(f"⚠️ Warning: BM25 parameters not found at {bm25_path}. Please generate them first!")
+    DEVICE = "cpu"
 
-# 4. Pre-load Reranker Model (GPU accelerated)
+print("🚀 Initializing SarkariSathi API...")
+print(f"📊 Device: {DEVICE}")
+
+# 1. Load FAISS index
+print("📌 Loading FAISS index...")
+if not os.path.exists(FAISS_INDEX_PATH):
+    raise FileNotFoundError(
+        f"FAISS index not found at {FAISS_INDEX_PATH}. "
+        "Please run ingest_script.py first to build the index."
+    )
+faiss_index = faiss.read_index(FAISS_INDEX_PATH)
+print(f"✅ FAISS index loaded: {faiss_index.ntotal} vectors")
+
+# 2. Load chunk store (text + metadata)
+print("📄 Loading chunk store...")
+with open(CHUNKS_PATH, "r", encoding="utf-8") as f:
+    all_chunks = json.load(f)
+print(f"✅ Loaded {len(all_chunks)} chunks")
+
+# 3. Load BM25 model
+print("📝 Loading BM25 model...")
+if not os.path.exists(BM25_CORPUS_PATH):
+    raise FileNotFoundError(
+        f"BM25 corpus not found at {BM25_CORPUS_PATH}. "
+        "Please run ingest_script.py first."
+    )
+with open(BM25_CORPUS_PATH, "rb") as f:
+    bm25_corpus = pickle.load(f)
+bm25_model = BM25Okapi(bm25_corpus)
+print("✅ BM25 model loaded")
+
+# 4. Load Dense Embeddings
+print("🔤 Loading dense embeddings...")
+dense_embeddings = HuggingFaceEmbeddings(
+    model_name="BAAI/bge-m3",
+    model_kwargs={"device": DEVICE},
+    encode_kwargs={"normalize_embeddings": True}
+)
+print(f"✅ Dense embeddings loaded on {DEVICE}")
+
+# 5. Pre-load Reranker
 print("🔄 Pre-loading reranker model...")
 initialize_reranker()
 print("✅ All models loaded successfully!")
@@ -65,7 +83,7 @@ print("✅ All models loaded successfully!")
 # FastAPI App
 # ============================================
 
-app = FastAPI(title="DocsGuide Conversational API", version="1.1")
+app = FastAPI(title="SarkariSathi Conversational API", version="2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -90,7 +108,7 @@ class ChatResponse(BaseModel):
 # Routes
 @app.get("/")
 def root():
-    return {"message": "DocsGuide Conversational API is running 🚀"}
+    return {"message": "SarkariSathi API is running 🚀"}
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
@@ -100,22 +118,19 @@ def chat(req: ChatRequest):
 
     try:
         result = rag_chat(
-            index=index,
+            faiss_index=faiss_index,
             query=query,
             dense_embeddings=dense_embeddings,
-            bm25_encoder=bm25_encoder,
-            alpha=0.5, 
+            bm25_model=bm25_model,
+            all_chunks=all_chunks,
+            alpha=0.5,
             n_retrieval=7,
             n_generation=3
         )
 
-        # FIX: Check if result is a dictionary or a string
         if isinstance(result, str):
-            return {
-                "reply": result,
-                "sources": []
-            }
-        
+            return {"reply": result, "sources": []}
+
         return {
             "reply": result.get("answer", result.get("reply", "माफ गर्नुहोस्, केही समस्या आयो।")),
             "sources": result.get("sources", []),
@@ -138,6 +153,8 @@ def clear_history():
 def health_check():
     return {
         "status": "healthy",
-        "gpu_available": torch.cuda.is_available(),
-        "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+        "device": DEVICE,
+        "gpu_available": DEVICE in ("cuda", "mps"),
+        "faiss_vectors": faiss_index.ntotal,
+        "chunks_loaded": len(all_chunks)
     }

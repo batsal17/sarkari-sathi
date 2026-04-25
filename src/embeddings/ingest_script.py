@@ -1,23 +1,16 @@
 # %%
 import json
 import os
-import time
+import numpy as np
+import faiss
 from typing import List, Dict, Any
-
 from langchain_core.documents import Document
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.prompts import PromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
-from pinecone import Pinecone, ServerlessSpec
-from pinecone_text.sparse import BM25Encoder
+from rank_bm25 import BM25Okapi
 import torch
+import pickle
 from utils import preprocess_text
 
-# %% [markdown]
-# 
-
-# %% [markdown]
-# 
 
 # %%
 def load_json_files(folder_path: str) -> List[Document]:
@@ -66,156 +59,135 @@ def load_json_files(folder_path: str) -> List[Document]:
     print(f"✅ Loaded {len(all_docs)} documents from {folder_path}")
     return all_docs
 
+
 # %%
-# Pinecone Index Creation (Hybrid)
-def create_pinecone_hybrid_index(index_name: str, dimension: int, api_key: str,
-                                  environment: str = "us-east-1"):
-    pc = Pinecone(api_key=api_key)
-    existing_indexes = [i.name for i in pc.list_indexes()]
-
-    if index_name in existing_indexes:
-        print(f"⚠️ Index '{index_name}' already exists.")
-        return pc.Index(index_name)
-
-    print(f"Creating Pinecone HYBRID index '{index_name}'...")
-    pc.create_index(
-        name=index_name,
-        dimension=dimension,
-        metric="dotproduct", 
-        spec=ServerlessSpec(cloud="aws", region=environment),
-    )
-
-    while not pc.describe_index(index_name).status["ready"]:
-        print("⏳ Waiting for index to be ready...")
-        time.sleep(1)
-
-    print(f"✅ Hybrid index '{index_name}' created successfully.")
-    return pc.Index(index_name)
-
-# Batched Hybrid Uploader
-def upload_hybrid_in_batches(documents: List[Document],
-                            dense_embeddings,
-                            bm25_encoder: BM25Encoder,
-                            index_name: str,
-                            api_key: str,
-                            environment: str = "us-east-1",
-                            batch_size: int = 50):
+def build_faiss_index(
+    documents: List[Document],
+    dense_embeddings,
+    output_dir: str = "faiss_store",
+    batch_size: int = 32
+):
     """
-    Upload documents with both dense and sparse vectors to Pinecone.
-    
+    Build and persist a local FAISS index + BM25 model from documents.
+
+    Saves:
+        - faiss_store/faiss_index.bin      → FAISS IndexFlatIP (normalized cosine)
+        - faiss_store/chunks.json          → All chunk text + metadata for retrieval
+        - faiss_store/bm25_corpus.pkl      → Tokenized BM25 corpus
+        - faiss_store/bm25_params.json     → BM25 params (compatible with old interface)
+
     Args:
         documents: List of LangChain Document objects
         dense_embeddings: HuggingFace embeddings model
-        bm25_encoder: Fitted BM25Encoder for sparse vectors
-        index_name: Pinecone index name
-        api_key: Pinecone API key
-        environment: Pinecone environment
-        batch_size: Number of documents per batch
+        output_dir: Directory to save all index files
+        batch_size: Embedding batch size
     """
-    pc = Pinecone(api_key=api_key)
-    
-    # Create index
-    dimension = len(dense_embeddings.embed_query("test"))
-    index = create_pinecone_hybrid_index(index_name, dimension, api_key, environment)
+    os.makedirs(output_dir, exist_ok=True)
 
     total = len(documents)
-    total_batches = (total + batch_size - 1) // batch_size
-    print(f"📦 Uploading {total} docs with HYBRID vectors in {total_batches} batches...")
+    print(f"\n🚀 Building FAISS index for {total} documents...")
+
+    # --- Step 1: Generate dense embeddings in batches ---
+    all_vectors = []
+    chunks_store = []
 
     for i in range(0, total, batch_size):
         batch = documents[i:i + batch_size]
         batch_no = i // batch_size + 1
-        print(f"➡️ Batch {batch_no}/{total_batches} — {len(batch)} docs")
+        total_batches = (total + batch_size - 1) // batch_size
+        print(f"➡️  Embedding batch {batch_no}/{total_batches} — {len(batch)} docs")
 
-        try:
-            # Prepare vectors for this batch
-            vectors_to_upsert = []
-            
-            for doc in batch:
-                # Generate dense vector
-                dense_vector = dense_embeddings.embed_query(doc.page_content)
-                
-                # Generate sparse vector
-                sparse_vector = bm25_encoder.encode_documents([doc.page_content])[0]
-                
-                # Prepare vector entry
-                vector_entry = {
-                    "id": doc.metadata["chunk_id"],
-                    "values": dense_vector,
-                    "sparse_values": sparse_vector,
-                    "metadata": {
-                        **doc.metadata,
-                        "text": doc.page_content  # Store text for retrieval
-                    }
-                }
-                vectors_to_upsert.append(vector_entry)
-            
-            # Upsert to Pinecone
-            index.upsert(vectors=vectors_to_upsert)
-            print(f"✅ Uploaded batch {batch_no} with hybrid vectors")
-            
-        except Exception as e:
-            print(f"❌ Error uploading batch {batch_no}: {e}")
-            print("🔄 Retrying in 5s...")
-            time.sleep(5)
-            continue
+        texts = [doc.page_content for doc in batch]
+        vectors = dense_embeddings.embed_documents(texts)
 
-        # Release memory
+        for doc, vec in zip(batch, vectors):
+            all_vectors.append(vec)
+            chunks_store.append({
+                "chunk_id": doc.metadata["chunk_id"],
+                "text": doc.page_content,
+                "metadata": doc.metadata
+            })
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-        time.sleep(2)
 
-    print("🎉 All batches with hybrid vectors uploaded successfully!")
+    # --- Step 2: Build FAISS IndexFlatIP with L2-normalized vectors (cosine similarity) ---
+    print("\n📐 Building FAISS index...")
+    vectors_np = np.array(all_vectors, dtype=np.float32)
+    faiss.normalize_L2(vectors_np)  # Normalize for cosine similarity via inner product
+
+    dimension = vectors_np.shape[1]
+    index = faiss.IndexFlatIP(dimension)
+    index.add(vectors_np)
+    print(f"✅ FAISS index built: {index.ntotal} vectors of dimension {dimension}")
+
+    # --- Step 3: Save FAISS index ---
+    faiss_path = os.path.join(output_dir, "faiss_index.bin")
+    faiss.write_index(index, faiss_path)
+    print(f"💾 FAISS index saved to {faiss_path}")
+
+    # --- Step 4: Save chunk store (text + metadata) ---
+    chunks_path = os.path.join(output_dir, "chunks.json")
+    with open(chunks_path, "w", encoding="utf-8") as f:
+        json.dump(chunks_store, f, ensure_ascii=False, indent=2)
+    print(f"💾 Chunk store saved to {chunks_path}")
+
+    # --- Step 5: Fit and save BM25 model ---
+    print("\n📝 Fitting BM25 model...")
+    tokenized_corpus = []
+    for doc in documents:
+        processed = preprocess_text(doc.page_content)
+        tokenized_corpus.append(processed.split())
+
+    bm25_model = BM25Okapi(tokenized_corpus)
+
+    # Save tokenized corpus for BM25 reconstruction on load
+    bm25_corpus_path = os.path.join(output_dir, "bm25_corpus.pkl")
+    with open(bm25_corpus_path, "wb") as f:
+        pickle.dump(tokenized_corpus, f)
+    print(f"💾 BM25 corpus saved to {bm25_corpus_path}")
+
+    print(f"\n🎉 FAISS store complete! All files in '{output_dir}/'")
+    print(f"   - faiss_index.bin  ({index.ntotal} vectors, dim={dimension})")
+    print(f"   - chunks.json      ({len(chunks_store)} chunks)")
+    print(f"   - bm25_corpus.pkl  ({len(tokenized_corpus)} docs)")
+
+    return index, chunks_store, bm25_model
 
 
 # %%
-PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
-PINECONE_ENVIRONMENT = "us-east-1"
-INDEX_NAME = "nepali-docs-hybrid"
-DATA_PATH = "data/processed/"
+# ---- Run ingestion ----
 
-if not PINECONE_API_KEY:
-    raise ValueError("Please set PINECONE_API_KEY environment variable")
+DATA_PATH = "data/processed/"
+OUTPUT_DIR = "faiss_store"
+
+# Determine device (MPS for Apple Silicon, CUDA for NVIDIA, else CPU)
+if torch.backends.mps.is_available():
+    device = "mps"
+elif torch.cuda.is_available():
+    device = "cuda"
+else:
+    device = "cpu"
+
+print(f"Using device: {device}")
 
 print("Loading documents...")
 docs = load_json_files(DATA_PATH)
 
 print("Loading dense embedding model...")
 dense_embeddings = HuggingFaceEmbeddings(
-    model_name="universalml/Nepali_Embedding_Model"
-    # model_name="sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
+    model_name="BAAI/bge-m3",
+    model_kwargs={"device": device},
+    encode_kwargs={"normalize_embeddings": True}
 )
 
-print("Fitting BM25 encoder for sparse vectors...")
-bm25_encoder = BM25Encoder()
-corpus = []
-
-for doc in docs:
-    processed = preprocess_text(doc.page_content)
-    corpus.append(processed)
-
-bm25_encoder.fit(corpus)
-# Save the fitted BM25 encoder for later use
-bm25_encoder.dump("bm25_params.json")
-print("BM25 encoder saved to bm25_params.json")
-
-print("\n🚀 Starting hybrid upload...")
-upload_hybrid_in_batches(
+print("\n🚀 Starting FAISS index build...")
+faiss_index, chunks_store, bm25_model = build_faiss_index(
     documents=docs,
     dense_embeddings=dense_embeddings,
-    bm25_encoder=bm25_encoder,
-    index_name=INDEX_NAME,
-    api_key=PINECONE_API_KEY,
-    environment=PINECONE_ENVIRONMENT,
-    batch_size=50
+    output_dir=OUTPUT_DIR,
+    batch_size=32
 )
 
-print("🏁 Pinecone setup complete!")
-
-# %%
-from transformers import AutoTokenizer
-tokenizer = AutoTokenizer.from_pretrained('sentence-transformers/LaBSE')
-tokens = tokenizer("नेपाली नागरिकता प्राप्त गर्नका लागि नयाँ प्रक्रिया अन्तर्गत आवश्यक पर्ने विभिन्न कागजात तथा सिफारिसहरूको सूची निम्न अनुसार रहेको छ। यी कागजातहरू विभिन्न अवस्थाहरूमा अनिवार्य हुन सक्छन्। अनुसूची-१ को सिफारिस फाराममा वडा अध्यक्षको सिफारिस। अनुसूची-१ मा टाँस भए जस्तै २ प्रति फोटो। विवाह दर्ता प्रमाण पत्र। पति, बुवा, आमा, दाजु, भाई र छोराको नागरिकता। जन्मदर्ता प्रमाण-पत्र वा जन्म स्थान र जन्म मिति एकिन हुने गरी वडा कार्यालयबाट प्रमाणित गरिएको सिफारिस पत्र। वडा मुचुल्का सिफारिस पत्र (नाता पर्ने बाहेकका मुचुल्कामा बस्ने व्यक्तिहरूको नाम खुलेको)। प्रहरी मुचुल्का। बुवा, आमा, पति र पत्नीको मृत्यु भएको हकमा मृत्यु दर्ता प्रमाण पत्र। बसाई सरी आएको भए सम्बन्धित वडाको स्थानीय पञ्जिकाधिकारीबाट जारी बसाईसराई प्रमाणपत्र। सनाखत गर्ने एकाघरको व्यक्तिसँगको नाता प्रमाणित पत्र। बुवा/आमाबाट सनाखत (बुवा/आमा बाहेक अन्य एकाघरका सदस्यबाट सनाखत गर्नुपर्ने हकमा नाता प्रमाणित प्रमाण-पत्र)। विवाहित महिलाको हकमा पतिको सनाखत, पति नभई सासु/ससुरा/जेठाजु/देवरबाट सनाखत गर्नुपर्ने हकमा नाता प्रमाणित प्रमाण-पत्र। ना. प्र. प. को दुवै प्रति र नागरिकताको फोटोकपी, मतदाता परिचय पत्र, सवारी चालक अनुमति पत्र, जग्गाधनी प्रमाण पुर्जा र संघ संस्था वा सरकारी निकायको परिचय पत्र। सम्बन्ध विच्छेद भएको अवस्थामा सम्बन्ध विच्छेद प्रमाण-पत्र, अदालतको फैसलाको प्रतिलिपि र वडा कार्यालयको सिफारिस पत्र। नाम, थर वा अन्य विवरण फरक परेको हकमा फरक परेको व्यक्ति एउटै भएको भन्ने व्यहोराको वडा कार्यालयको सिफारिस पत्र।", return_tensors='pt', truncation=False)
-print(tokens['input_ids'].shape)
-
-
+print("\n🏁 Ingestion complete!")
+print(f"Run your server — it will load from '{OUTPUT_DIR}/' at startup.")

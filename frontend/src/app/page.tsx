@@ -11,7 +11,9 @@ import {
   Landmark,
   ChevronRight,
   CheckCircle,
-  HelpCircle
+  HelpCircle,
+  ScrollText,
+  Heart
 } from 'lucide-react';
 
 export default function Homepage() {
@@ -217,6 +219,56 @@ export default function Homepage() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+
+      {/* Nibedan Section */}
+      <section className="max-w-6xl mx-auto px-6 py-24">
+        <div className="text-center mb-16">
+          <p className="text-[11px] font-black text-[#DC143C] uppercase tracking-[0.5em] mb-4">Ward Office Services</p>
+          <h3 className="text-4xl lg:text-5xl font-black text-slate-900 mb-4 tracking-tight">निवेदन सेवाहरू</h3>
+          <p className="text-slate-500 font-medium">Generate official ward office recommendation letters instantly</p>
+          <div className="h-1.5 w-20 bg-[#DC143C] mx-auto rounded-full mt-4" />
+        </div>
+        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-xl overflow-hidden">
+          <div className="bg-gradient-to-r from-[#0B1C35] to-[#1E3050] px-10 py-8 flex items-center gap-6">
+            <div className="bg-[#C8962A] p-4 rounded-2xl">
+              <ScrollText className="w-8 h-8 text-white" />
+            </div>
+            <div>
+              <h4 className="text-white font-black text-2xl">वडा सिफारिस पत्र</h4>
+              <p className="text-white/60 text-sm font-medium mt-1">Ward Office Recommendation Letter Generator</p>
+            </div>
+          </div>
+          <div className="p-10 grid sm:grid-cols-2 gap-6">
+            <button
+              onClick={() => router.push("/nibedan/citizenship")}
+              className="group flex items-center gap-5 p-6 rounded-2xl border-2 border-slate-100 hover:border-[#003893]/30 hover:shadow-xl transition-all text-left hover:-translate-y-1"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center group-hover:bg-[#003893] transition-all shrink-0">
+                <span className="text-2xl">🏛️</span>
+              </div>
+              <div className="flex-1">
+                <h5 className="font-black text-slate-900 text-lg">नागरिकता सिफारिस</h5>
+                <p className="text-slate-500 text-sm font-medium mt-1">Citizenship Recommendation Letter</p>
+                <p className="text-[10px] text-[#003893] font-black uppercase tracking-widest mt-2">Generate Now →</p>
+              </div>
+            </button>
+            <button
+              onClick={() => router.push("/nibedan/marriage")}
+              className="group flex items-center gap-5 p-6 rounded-2xl border-2 border-slate-100 hover:border-[#DC143C]/30 hover:shadow-xl transition-all text-left hover:-translate-y-1"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center group-hover:bg-[#DC143C] transition-all shrink-0">
+                <Heart className="w-6 h-6 text-[#DC143C] group-hover:text-white transition-all" />
+              </div>
+              <div className="flex-1">
+                <h5 className="font-black text-slate-900 text-lg">विवाह दर्ता सिफारिस</h5>
+                <p className="text-slate-500 text-sm font-medium mt-1">Marriage Registration Recommendation Letter</p>
+                <p className="text-[10px] text-[#DC143C] font-black uppercase tracking-widest mt-2">Generate Now →</p>
+              </div>
+            </button>
+          </div>
         </div>
       </section>
 
