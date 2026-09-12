@@ -1,10 +1,11 @@
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Send, FileText, User, CheckCircle2, ExternalLink, Trash2, Landmark, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Send, User, CheckCircle2, ExternalLink, Trash2, Landmark } from 'lucide-react';
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import LoadingDots from '@/components/loadingDots';
+import { sendMessage, clearChatHistory } from '@/lib/api';
 
 interface Message {
   id: string;
@@ -21,8 +22,19 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const sessionIdRef = useRef<string>('default');
 
   useEffect(() => {
+    // Per-browser chat session id so histories are isolated between users/tabs.
+    let sid = sessionStorage.getItem('chatSessionId');
+    if (!sid) {
+      sid = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `sess-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem('chatSessionId', sid);
+    }
+    sessionIdRef.current = sid;
+
     setMessages([
       {
         id: 'welcome-msg',
@@ -80,14 +92,7 @@ export default function ChatPage() {
     }
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: textToSend })
-      });
-
-      if (!response.ok) throw new Error("Server error");
-      const data = await response.json();
+      const data = await sendMessage(textToSend, sessionIdRef.current);
 
       const botMessage: Message = {
         id: `bot-${Date.now()}`,
@@ -122,7 +127,7 @@ export default function ChatPage() {
   const handleClearChat = async () => {
     if (confirm('के तपाईं च्याट ईतिहास मेटाउन चाहनुहुन्छ?')) {
       try {
-        await fetch("http://127.0.0.1:8000/clear-history", { method: "POST" });
+        await clearChatHistory(sessionIdRef.current);
         window.location.reload();
       } catch (error) {
         console.error("Failed to clear chat history:", error);

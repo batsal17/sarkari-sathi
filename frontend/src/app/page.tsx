@@ -20,10 +20,10 @@ export default function Homepage() {
   const router = useRouter();
 
   const documents = [
-    { name: "Passport", nameNp: "राहदानी", icon: "🛂", queries: "2,456+", color: "hover:border-[#003893]/30", glow: "group-hover:shadow-blue-100" },
-    { name: "Citizenship", nameNp: "नागरिकता", icon: "🏛️", queries: "3,234+", color: "hover:border-[#DC143C]/30", glow: "group-hover:shadow-red-100" },
-    { name: "National ID", nameNp: "राष्ट्रिय परिचयपत्र", icon: "🪪", queries: "1,120+", color: "hover:border-[#003893]/30", glow: "group-hover:shadow-blue-100" },
-    { name: "Birth Certificate", nameNp: "जन्मदर्ता", icon: "📜", queries: "890+", color: "hover:border-[#DC143C]/30", glow: "group-hover:shadow-red-100" }
+    { name: "Passport", nameNp: "राहदानी", icon: "🛂", available: true, color: "hover:border-[#003893]/30", glow: "group-hover:shadow-blue-100" },
+    { name: "Citizenship", nameNp: "नागरिकता", icon: "🏛️", available: true, color: "hover:border-[#DC143C]/30", glow: "group-hover:shadow-red-100" },
+    { name: "National ID", nameNp: "राष्ट्रिय परिचयपत्र", icon: "🪪", available: false, color: "hover:border-[#003893]/30", glow: "group-hover:shadow-blue-100" },
+    { name: "Birth Certificate", nameNp: "जन्मदर्ता", icon: "📜", available: false, color: "hover:border-[#DC143C]/30", glow: "group-hover:shadow-red-100" }
   ];
 
   const faqs = [
@@ -113,18 +113,18 @@ export default function Homepage() {
 
           <div className="flex items-center justify-center lg:justify-start gap-10 pt-6">
             <div>
-              <div className="text-3xl font-black text-slate-900">10K+</div>
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Questions</div>
-            </div>
-            <div className="h-10 w-px bg-slate-200" />
-            <div>
-              <div className="text-3xl font-black text-slate-900">99%</div>
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Accuracy</div>
-            </div>
-            <div className="h-10 w-px bg-slate-200" />
-            <div>
               <div className="text-3xl font-black text-slate-900">2</div>
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Languages</div>
+            </div>
+            <div className="h-10 w-px bg-slate-200" />
+            <div>
+              <div className="text-3xl font-black text-slate-900">Official</div>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Gov Sources</div>
+            </div>
+            <div className="h-10 w-px bg-slate-200" />
+            <div>
+              <div className="text-3xl font-black text-slate-900">Free</div>
+              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">To Use</div>
             </div>
           </div>
         </div>
@@ -185,7 +185,7 @@ export default function Homepage() {
           <div className="absolute -top-4 -right-4 bg-white rounded-2xl shadow-xl px-4 py-2 border border-blue-50 z-20">
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-green-500" />
-              <span className="text-xs font-black text-[#003893]">99% Accurate</span>
+              <span className="text-xs font-black text-[#003893]">Cited Sources</span>
             </div>
           </div>
         </div>
@@ -213,10 +213,17 @@ export default function Homepage() {
               <h5 className="font-black text-slate-900 text-2xl mb-1 tracking-tight">{doc.nameNp}</h5>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6">{doc.name}</p>
               
-              <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-100 px-4 py-2 rounded-full group-hover:bg-white group-hover:border-slate-200 transition-all">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#003893] animate-pulse" />
-                <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">{doc.queries} Queries</span>
-              </div>
+              {doc.available ? (
+                <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-100 px-4 py-2 rounded-full group-hover:bg-white group-hover:border-slate-200 transition-all">
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                  <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">Available</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-100 px-4 py-2 rounded-full">
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Coming Soon</span>
+                </div>
+              )}
             </div>
           ))}
         </div>
