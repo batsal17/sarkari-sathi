@@ -28,9 +28,14 @@ def initialize_reranker():
     if reranker_model is None:
         print("Loading reranker model...")
         reranker_tokenizer = AutoTokenizer.from_pretrained("jinaai/jina-reranker-v2-base-multilingual")
+        # The checkpoint declares bfloat16. On CPU that is emulated unless the
+        # host has AMX/avx512_bf16, which makes reranking ~6x slower than fp32
+        # (measured: 10.1s vs 1.7s for 10 pairs on a Haswell i7). Use fp32 on
+        # CPU and keep the checkpoint dtype on GPU, where bf16 is a real win.
+        reranker_dtype = "auto" if device.type == "cuda" else torch.float32
         reranker_model = AutoModelForSequenceClassification.from_pretrained(
             "jinaai/jina-reranker-v2-base-multilingual",
-            torch_dtype="auto",
+            torch_dtype=reranker_dtype,
             trust_remote_code=True,
         )
         reranker_model.to(device)
