@@ -6,3 +6,4 @@ pro.env
 node_modules/
 package-lock.json
 claude_memory.md
+.DS_Store
