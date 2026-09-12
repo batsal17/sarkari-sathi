@@ -1,0 +1,38 @@
+# ── SarkariSathi / DocsGuide — backend runtime dependencies ──
+# Developed on Python 3.12. Install:  pip install -r requirements.txt
+# Versions are pinned to the known-working set the app was verified against.
+# GPU users: replace faiss-cpu with faiss-gpu and install the matching torch build.
+
+# Web / API
+fastapi==0.135.1
+uvicorn==0.41.0
+pydantic==2.12.5
+python-dotenv==1.2.2
+
+# LangChain + LangGraph (RAG orchestration)
+langchain==1.2.12
+langchain-core==1.2.19
+langchain-community==0.4.1
+langchain-text-splitters==1.1.1
+langchain-classic==1.0.3           # StructuredOutputParser / ResponseSchema
+langchain-huggingface==1.2.1       # HuggingFaceEmbeddings (bge-m3)
+langchain-groq==1.1.2              # ChatGroq
+langgraph==1.1.2                   # StateGraph pipeline
+
+# LLM provider (Groq)
+groq==0.37.1
+
+# Embeddings + reranker
+torch==2.10.0
+transformers==4.44.0               # AutoModelForSequenceClassification (jina reranker)
+sentence-transformers==5.3.0       # backs HuggingFaceEmbeddings
+huggingface-hub==0.36.2
+einops==0.8.2                      # required by jina-reranker-v2 trust_remote_code
+
+# Retrieval
+faiss-cpu==1.13.2
+rank-bm25==0.2.2
+numpy==1.26.4
+
+# Nepali text preprocessing (BM25 tokenization + stopwords)
+nepalikit==1.0.2

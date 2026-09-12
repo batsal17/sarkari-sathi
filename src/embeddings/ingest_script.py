@@ -1,14 +1,18 @@
 # %%
 import json
 import os
+import sys
 import numpy as np
 import faiss
-from typing import List, Dict, Any
+from typing import List
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
 from rank_bm25 import BM25Okapi
 import torch
 import pickle
+
+# Make `from utils import ...` work no matter the current working directory.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from utils import preprocess_text
 
 
@@ -158,36 +162,45 @@ def build_faiss_index(
 # %%
 # ---- Run ingestion ----
 
-DATA_PATH = "data/processed/"
-OUTPUT_DIR = "faiss_store"
+# Absolute paths anchored to this file, so it works from any working directory
+# and writes to the store the server actually loads (src/embeddings/faiss_store).
+_BASE = os.path.dirname(os.path.abspath(__file__))
+DATA_PATH = os.path.join(_BASE, "..", "..", "data", "processed")
+OUTPUT_DIR = os.path.join(_BASE, "faiss_store")
 
-# Determine device (MPS for Apple Silicon, CUDA for NVIDIA, else CPU)
-if torch.backends.mps.is_available():
-    device = "mps"
-elif torch.cuda.is_available():
-    device = "cuda"
-else:
-    device = "cpu"
 
-print(f"Using device: {device}")
+def main():
+    # Determine device (MPS for Apple Silicon, CUDA for NVIDIA, else CPU)
+    if torch.backends.mps.is_available():
+        device = "mps"
+    elif torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
 
-print("Loading documents...")
-docs = load_json_files(DATA_PATH)
+    print(f"Using device: {device}")
 
-print("Loading dense embedding model...")
-dense_embeddings = HuggingFaceEmbeddings(
-    model_name="BAAI/bge-m3",
-    model_kwargs={"device": device},
-    encode_kwargs={"normalize_embeddings": True}
-)
+    print("Loading documents...")
+    docs = load_json_files(DATA_PATH)
 
-print("\n🚀 Starting FAISS index build...")
-faiss_index, chunks_store, bm25_model = build_faiss_index(
-    documents=docs,
-    dense_embeddings=dense_embeddings,
-    output_dir=OUTPUT_DIR,
-    batch_size=32
-)
+    print("Loading dense embedding model...")
+    dense_embeddings = HuggingFaceEmbeddings(
+        model_name="BAAI/bge-m3",
+        model_kwargs={"device": device},
+        encode_kwargs={"normalize_embeddings": True}
+    )
 
-print("\n🏁 Ingestion complete!")
-print(f"Run your server — it will load from '{OUTPUT_DIR}/' at startup.")
+    print("\n🚀 Starting FAISS index build...")
+    build_faiss_index(
+        documents=docs,
+        dense_embeddings=dense_embeddings,
+        output_dir=OUTPUT_DIR,
+        batch_size=32
+    )
+
+    print("\n🏁 Ingestion complete!")
+    print(f"Run your server — it will load from '{OUTPUT_DIR}/' at startup.")
+
+
+if __name__ == "__main__":
+    main()

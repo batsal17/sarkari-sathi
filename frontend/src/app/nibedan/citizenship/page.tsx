@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Landmark, ArrowLeft, FileText, Printer, Copy } from "lucide-react";
+import { translateFields } from "@/lib/api";
 
 export default function CitizenshipNibedan() {
   const router = useRouter();
@@ -125,23 +126,16 @@ export default function CitizenshipNibedan() {
     if (lang === "np") {
       setTranslating(true);
       try {
-        console.log("Calling translate, lang=", lang); const res = await fetch("http://localhost:8000/translate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fields: {
-              palikaName: form.palikaName,
-              district: form.district,
-              toDistrict: form.toDistrict,
-              fatherName: form.fatherName,
-              motherName: form.motherName,
-              appName: form.appName,
-              signName: form.signName
-            }
-          })
+        const translated = await translateFields({
+          palikaName: form.palikaName,
+          district: form.district,
+          toDistrict: form.toDistrict,
+          fatherName: form.fatherName,
+          motherName: form.motherName,
+          appName: form.appName,
+          signName: form.signName
         });
-        const data = await res.json();
-        console.log("Translated fields:", data.fields); resolved = { ...form, ...data.fields };
+        resolved = { ...form, ...translated };
       } catch (e) {
         resolved = { ...form };
       }

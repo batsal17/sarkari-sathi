@@ -5,3 +5,4 @@ pro.env
 *.env
 node_modules/
 package-lock.json
+claude_memory.md
