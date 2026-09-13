@@ -21,6 +21,24 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 reranker_model = None
 reranker_tokenizer = None
+
+# Tokens of (query + chunk) the reranker actually reads. Chunks are mean 159 /
+# median 130 / p90 264 tokens, so the old hardcoded 128 truncated 61% of chunks
+# and hid 40% of the corpus text from the model that decides relevance.
+# Measured R@3 over data/qa/ reranking the hybrid top-7 (alpha=0.6). The ms
+# column is from a back-to-back sweep and runs hot -- use it for the ordering,
+# not the absolute cost; in the real pipeline on an idle host, 7 pairs at 256
+# costs ~2.2s.
+#     no reranker     68.2%
+#     max_length=128  72.1%   <- old value: real cost for only +3.9pp, a bad trade
+#     max_length=256  84.5%   <- best quality per second
+#     max_length=512  87.6%
+# Raise to 512 if answer quality matters more than latency; lower only if you
+# have measured that you can afford to.
+RERANK_MAX_LENGTH = int(os.getenv("RERANK_MAX_LENGTH", "256"))
+
+# How many hybrid-search candidates get reranked.
+RERANK_POOL = int(os.getenv("RERANK_POOL", "7"))
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
@@ -63,7 +81,8 @@ def rerank_chunks(query, chunks, top_k=None):
     pairs = [[query, chunk[0]] for chunk in chunks]
 
     with torch.no_grad():
-        inputs = reranker_tokenizer(pairs, padding=True, truncation=True, return_tensors="pt", max_length=128)
+        inputs = reranker_tokenizer(pairs, padding=True, truncation=True, return_tensors="pt",
+                                    max_length=RERANK_MAX_LENGTH)
         inputs = {k: v.to(device) for k, v in inputs.items()}
         scores = reranker_model(**inputs, return_dict=True).logits.view(-1).float()
 
@@ -138,7 +157,7 @@ def process_query_unified(query, chat_history=''):
         return None
 
 
-def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embeddings, doc_type, alpha=0.5, top_k=7):
+def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embeddings, doc_type, alpha=0.6, top_k=7):
     try:
         dense_vector = np.array(dense_embeddings.embed_query(query), dtype=np.float32).reshape(1, -1)
         faiss.normalize_L2(dense_vector)
@@ -232,7 +251,7 @@ def extract_subsections_with_llm(chunk_content, section, subsections):
 
 
 def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
-              chat_history='', n_retrieval=7, n_generation=3, alpha=0.5, use_reranker=True):
+              chat_history='', n_retrieval=7, n_generation=3, alpha=0.6, use_reranker=True):
     try:
         t0 = time.time()
         processed = process_query_unified(query, chat_history)
@@ -274,9 +293,21 @@ def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
         # Rerank the FULL candidate pool (capped for latency), not just the top 3 —
         # otherwise a strong-but-lower-ranked chunk can never reach generation.
         # Rerank against the ORIGINAL user query (what they actually asked).
-        chunks_for_reranking = search_results[:10]
-        should_rerank = use_reranker and top_score < 0.85
-        print(f"Top score: {top_score:.4f} — Reranking: {should_rerank}")
+        chunks_for_reranking = search_results[:RERANK_POOL]
+
+        # No confidence gate. There used to be `top_score < 0.85` here, on the
+        # theory that a high hybrid score means the reranker has nothing to add.
+        # Measured over data/qa/, that is false — the reranker helps by the same
+        # amount on both sides of any cutoff, so the gate only ever skipped work
+        # that was worth doing:
+        #     score >= 0.85 (n=32)  skipping cost 20.8pp R@3
+        #     score <  0.85 (n=11)  reranking gained 24.2pp R@3
+        # A top1-vs-top2 margin gate was tested too and is worse still. Every
+        # threshold tried scored below always-reranking, so the reranker now
+        # always runs; set use_reranker=False to turn it off deliberately.
+        should_rerank = use_reranker
+        print(f"Top score: {top_score:.4f} — Reranking: {should_rerank} "
+              f"(pool={len(chunks_for_reranking)}, max_length={RERANK_MAX_LENGTH})")
 
         if should_rerank:
             t2 = time.time()
@@ -285,7 +316,7 @@ def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
             generation_results = reranked_results[:n_generation]
             reranked_chunks_for_generation = reranked_results
         else:
-            print("Skipping reranker — high confidence or disabled")
+            print("Skipping reranker — disabled via use_reranker=False")
             generation_results = search_results[:n_generation]
             reranked_chunks_for_generation = search_results
 

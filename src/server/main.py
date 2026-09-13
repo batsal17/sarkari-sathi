@@ -138,7 +138,7 @@ def chat(req: ChatRequest):
             dense_embeddings=dense_embeddings,
             bm25_model=bm25_model,
             all_chunks=all_chunks,
-            alpha=0.5,
+            alpha=0.6,
             n_retrieval=7,
             n_generation=3,
             session_id=session_id,

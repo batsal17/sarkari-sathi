@@ -15,7 +15,9 @@ from src.retriever.retriever import retriever
 
 DEFAULT_N_RETRIEVAL = 7
 DEFAULT_N_GENERATION = 3
-DEFAULT_ALPHA = 0.5
+# Dense/sparse mix for hybrid search. Measured top-1 hit over data/qa/ against an
+# index-aligned ground truth: 0.5 -> 86.0%, 0.6 -> 90.7%, 0.7 -> 90.7%, 1.0 -> 81.4%.
+DEFAULT_ALPHA = 0.6
 
 # Groq chat model. The original 'llama-3.3-70b-versatile' was decommissioned by
 # Groq; default to a currently-available model. Override via the GROQ_MODEL env var.
