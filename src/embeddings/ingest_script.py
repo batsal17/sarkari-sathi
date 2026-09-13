@@ -13,7 +13,7 @@ import pickle
 
 # Make `from utils import ...` work no matter the current working directory.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from utils import preprocess_text
+from utils import tokenize_for_bm25
 
 
 # %%
@@ -138,10 +138,11 @@ def build_faiss_index(
 
     # --- Step 5: Fit and save BM25 model ---
     print("\n📝 Fitting BM25 model...")
-    tokenized_corpus = []
-    for doc in documents:
-        processed = preprocess_text(doc.page_content)
-        tokenized_corpus.append(processed.split())
+    # tokenize_for_bm25 is shared with src/retriever/retriever.py so the corpus
+    # and the search-time query are always tokenized identically. It replaces
+    # preprocess_text here, which stripped every Latin character and Arabic
+    # digit and so deleted English terms, URLs and fee amounts from the corpus.
+    tokenized_corpus = [tokenize_for_bm25(doc.page_content) for doc in documents]
 
     bm25_model = BM25Okapi(tokenized_corpus)
 

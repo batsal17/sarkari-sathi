@@ -8,6 +8,7 @@ import numpy as np
 import faiss
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 import torch
+from src.embeddings.utils import tokenize_for_bm25
 
 # NOTE: The original compiled module hard-coded a Groq API key on this line.
 # It has been removed for security. Provide GROQ_API_KEY via the environment
@@ -154,13 +155,19 @@ def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embedd
         n_search = min(len(all_chunks), max(top_k * 5, 50))
         distances, faiss_ids = faiss_index.search(dense_vector, n_search)
 
+        # Set, not list: this membership test runs once per FAISS hit, and
+        # `filtered_indices` is up to len(all_chunks) long.
+        filtered_set = set(filtered_indices)
         dense_scores = {
             int(fid): float(dist)
             for dist, fid in zip(distances[0], faiss_ids[0])
-            if int(fid) in filtered_indices
+            if int(fid) in filtered_set
         }
 
-        tokenized_query = query.strip().split()
+        # Must be the SAME tokenizer that built bm25_corpus.pkl (see
+        # src/embeddings/utils.tokenize_for_bm25), or the query is scored
+        # against a vocabulary it can never match.
+        tokenized_query = tokenize_for_bm25(query)
         bm25_scores_raw = bm25_model.get_scores(tokenized_query)
         max_bm25 = max(bm25_scores_raw) if max(bm25_scores_raw) > 0 else 1.0
         bm25_scores_norm = bm25_scores_raw / max_bm25
