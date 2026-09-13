@@ -174,7 +174,12 @@ def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embedd
         for local_idx, global_idx in enumerate(filtered_indices):
             d_score = dense_scores.get(global_idx, 0.0)
             d_norm = (d_score - min_dense) / dense_range
-            b_norm = float(bm25_scores_norm[local_idx])
+            # bm25_scores_norm is indexed by position in `all_chunks` (the BM25
+            # corpus covers every chunk), so it must be read with global_idx.
+            # Reading it with local_idx attached each filtered chunk the score of
+            # a *different* chunk whenever a doc_type filter was applied — with a
+            # 'passport' filter all 49 passport chunks got a foreign BM25 score.
+            b_norm = float(bm25_scores_norm[global_idx])
             score = alpha * d_norm + (1 - alpha) * b_norm
             chunk = filtered_chunks[local_idx]
             combined.append((
