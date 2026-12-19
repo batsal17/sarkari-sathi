@@ -180,6 +180,7 @@ source link) used for filtering and citations.
 
 ## 📊 Evaluation
 
+The full project report is in [`docs/SarkariSathi_Final_Report.pdf`](docs/SarkariSathi_Final_Report.pdf).
 All numbers below are recomputed from the per-question results by
 `python -m src.evaluation.summarize_results`; see
 [`src/evaluation_results/RESULTS.md`](src/evaluation_results/RESULTS.md).
