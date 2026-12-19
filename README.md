@@ -115,7 +115,8 @@ Create a `.env` file in the repository root containing your Groq key:
 GROQ_API_KEY=your_groq_key_here
 ```
 
-Optionally add `GROQ_MODEL` to override the default
+Optional settings: `QUERY_MODEL`, `REASONING_EFFORT`, `GEN_TEMPERATURE`,
+`ANSWER_CACHE_TTL`, `USE_RERANKER`. Optionally add `GROQ_MODEL` to override the default
 (`openai/gpt-oss-120b`).
 
 `.env` is gitignored — never commit a real key.
@@ -212,6 +213,34 @@ points between configurations are within run-to-run noise.
 
 After the evaluation, the retrieval stack was moved to GPU (MPS) and a
 local FAISS index, bringing warm-run response time to about 1.2 s.
+
+## ⚡ Speed & Accuracy Optimizations
+
+Changes made after the evaluation above, aimed at accurate, consistent answers
+in less time:
+
+| Change | Effect |
+|---|---|
+| BM25 uses the same tokenizer for corpus and queries (words + character trigrams) | Nepali suffix variants (नागरिकता / नागरिकताको / नागरिकतामा) now match. BM25 Recall@3: 55.4% → 70.3% (dev), 51.1% → 67.8% (test); MRR 0.63 → 0.80 (dev) |
+| Deterministic language detection and keyword document-type classification | First-turn Nepali questions skip the query-processing LLM call (42 of 43 evaluation questions, 0 misclassified) |
+| Cross-referenced sub-sections extracted with rules instead of an LLM call per reference | Removes up to several LLM calls per question |
+| Faster model for query processing (`QUERY_MODEL`, default `openai/gpt-oss-20b`) | Used only for English and follow-up questions |
+| Generation at temperature 0, low reasoning effort (`REASONING_EFFORT`) | Same question → same answer; shorter generation time |
+| Answer cache for first-turn questions (`ANSWER_CACHE_TTL`, default 6 h) | Repeated questions are answered instantly and identically |
+| Query-embedding cache, model warm-up at startup, reused LLM client | No cold-start penalty for the first user |
+| Stricter prompt: copy fees, dates and numbers exactly; answer first; say when the answer is not in the documents | Fewer paraphrased or invented figures |
+| Stable, sorted chunk IDs and stable evaluation labels (`relevant_chunk_keys`) | Evaluations score correctly on any index rebuild |
+
+LLM calls per question: first-turn Nepali 2+N → 1; repeated question → 0.
+
+Measure it yourself:
+
+```bash
+python -m src.evaluation.retrieval_eval          # retrieval only, no API keys
+python -m src.evaluation.retrieval_eval --dense  # include BGE-M3 hybrid
+python -m src.evaluation.run_eval --name optimized   # end-to-end, needs GROQ_API_KEY + GOOGLE_API_KEY
+python -m pytest tests                           # unit tests
+```
 
 ## ⚠️ Current Scope & Limitations
 

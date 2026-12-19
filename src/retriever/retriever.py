@@ -8,6 +8,17 @@ import numpy as np
 import faiss
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 import torch
+from functools import lru_cache
+
+from src.retriever.fast_path import (
+    MAX_REF_CHARS as _MAX_REF_CHARS, bm25_tokenize, classify_doc_type, detect_language,
+    extract_subsection, needs_llm_processing,
+)
+
+try:
+    from src.embeddings.utils import preprocess_text
+except Exception:  # nepalikit missing: fall back to plain tokenization
+    preprocess_text = None
 
 # NOTE: The original compiled module hard-coded a Groq API key on this line.
 # It has been removed for security. Provide GROQ_API_KEY via the environment
@@ -17,6 +28,9 @@ import torch
 # Groq chat model. The original 'llama-3.3-70b-versatile' was decommissioned by
 # Groq; default to a currently-available model. Override via the GROQ_MODEL env var.
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+# Query processing (translation / follow-up rewriting / classification) is a small
+# structured task, so it uses a faster model. Falls back to GROQ_MODEL on error.
+QUERY_MODEL = os.getenv("QUERY_MODEL", "openai/gpt-oss-20b")
 
 reranker_model = None
 reranker_tokenizer = None
@@ -92,7 +106,7 @@ def to_nepali_numeral(number):
     return str(number).translate(str.maketrans('0123456789', '०१२३४५६७८९'))
 
 
-def process_query_unified(query, chat_history=''):
+def _process_query_llm(query, chat_history=''):
     response_schemas = [
         ResponseSchema(name='original_query', description='The original user query as provided'),
         ResponseSchema(name='language', description="Either 'english' or 'nepali'"),
@@ -118,8 +132,11 @@ def process_query_unified(query, chat_history=''):
         + '\n\nUSER QUERY: ' + query
         + '\n\nOUTPUT (JSON only):'
     )
-    llm = ChatGroq(model=GROQ_MODEL, temperature=0.0)
-    response = llm.invoke(prompt_text)
+    try:
+        response = ChatGroq(model=QUERY_MODEL, temperature=0.0).invoke(prompt_text)
+    except Exception as e:
+        print(f"Query model {QUERY_MODEL} failed ({e}); using {GROQ_MODEL}")
+        response = ChatGroq(model=GROQ_MODEL, temperature=0.0).invoke(prompt_text)
 
     try:
         parsed = parser.parse(response.content)
@@ -137,9 +154,45 @@ def process_query_unified(query, chat_history=''):
         return None
 
 
+def process_query_unified(query, chat_history=''):
+    """Fast path: first-turn Nepali questions with a clear document type need no
+    LLM call (language and document type are detected deterministically).
+    Everything else goes through the LLM processor."""
+    if not needs_llm_processing(query, chat_history):
+        doc_type, _ = classify_doc_type(query)
+        return {
+            'original_query': query,
+            'language': 'nepali',
+            'translated_query': '',
+            'rewritten_query': query,
+            'document_type': doc_type,
+            'tag': '',
+            'fast_path': True,
+        }
+    processed = _process_query_llm(query, chat_history)
+    if processed:
+        # The heuristic is reliable for language; keep it authoritative.
+        processed['language'] = detect_language(query)
+    return processed
+
+
+@lru_cache(maxsize=1024)
+def _embed_query_cached(embedder_id, query):
+    return _EMBEDDERS[embedder_id].embed_query(query)
+
+
+_EMBEDDERS = {}
+
+
+def embed_query(dense_embeddings, query):
+    key = id(dense_embeddings)
+    _EMBEDDERS[key] = dense_embeddings
+    return _embed_query_cached(key, query)
+
+
 def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embeddings, doc_type, alpha=0.5, top_k=7):
     try:
-        dense_vector = np.array(dense_embeddings.embed_query(query), dtype=np.float32).reshape(1, -1)
+        dense_vector = np.array(embed_query(dense_embeddings, query), dtype=np.float32).reshape(1, -1)
         faiss.normalize_L2(dense_vector)
 
         filtered_indices = [
@@ -160,7 +213,8 @@ def hybrid_search_faiss(faiss_index, all_chunks, bm25_model, query, dense_embedd
             if int(fid) in filtered_indices
         }
 
-        tokenized_query = query.strip().split()
+        # Must match the tokenizer used to build the BM25 index (words + char trigrams).
+        tokenized_query = bm25_tokenize(query, preprocess_text)
         bm25_scores_raw = bm25_model.get_scores(tokenized_query)
         max_bm25 = max(bm25_scores_raw) if max(bm25_scores_raw) > 0 else 1.0
         bm25_scores_norm = bm25_scores_raw / max_bm25
@@ -242,7 +296,9 @@ def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
         # (If classification failed, doc_type is '' so these become unfiltered.)
         # Merge + dedup by chunk_id (keep the higher hybrid score).
         pool = {}
-        searches = [(rewritten_query, doc_type), (query, doc_type)]
+        searches = [(rewritten_query, doc_type)]
+        if query.strip() != rewritten_query.strip():
+            searches.append((query, doc_type))
         for qq, dt in searches:
             if not qq:
                 continue
@@ -296,10 +352,10 @@ def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
                     for ref_content, ref_meta in ref_chunks:
                         subsections = [v for k, v in ref_meta.items() if k.startswith('subsection_') and v]
                         if ref_sub is None:
-                            chunk_refs.append(f"{to_nepali_numeral(ref_section)}: {ref_content}")
+                            chunk_refs.append(f"{to_nepali_numeral(ref_section)}: {ref_content[:_MAX_REF_CHARS]}")
                         elif ref_sub in subsections:
-                            extracted = extract_subsections_with_llm(ref_content, ref_section, [ref_sub])
-                            chunk_refs.append(f"{to_nepali_numeral(ref_section)}({to_nepali_numeral(ref_sub)}): {extracted[0]}")
+                            extracted = extract_subsection(ref_content, ref_sub)
+                            chunk_refs.append(f"{to_nepali_numeral(ref_section)}({to_nepali_numeral(ref_sub)}): {extracted}")
                 except Exception as e:
                     print(f"Error fetching reference: {e}")
 

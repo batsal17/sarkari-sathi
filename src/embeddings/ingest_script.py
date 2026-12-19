@@ -14,6 +14,8 @@ import pickle
 # Make `from utils import ...` work no matter the current working directory.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from utils import preprocess_text
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from src.retriever.fast_path import bm25_tokenize
 
 
 # %%
@@ -21,7 +23,8 @@ def load_json_files(folder_path: str) -> List[Document]:
     all_docs = []
     chunk_counter = 1
 
-    for filename in os.listdir(folder_path):
+    # Sorted so chunk IDs are the same on every machine and every rebuild.
+    for filename in sorted(os.listdir(folder_path)):
         if not filename.endswith(".json"):
             continue
 
@@ -140,8 +143,8 @@ def build_faiss_index(
     print("\n📝 Fitting BM25 model...")
     tokenized_corpus = []
     for doc in documents:
-        processed = preprocess_text(doc.page_content)
-        tokenized_corpus.append(processed.split())
+        # Same tokenizer as the server and the query side (words + char trigrams).
+        tokenized_corpus.append(bm25_tokenize(doc.page_content, preprocess_text))
 
     bm25_model = BM25Okapi(tokenized_corpus)
 

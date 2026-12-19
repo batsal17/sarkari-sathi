@@ -7,6 +7,7 @@ from langchain_groq import ChatGroq
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 from langgraph.graph import StateGraph, END
 from src.retriever.retriever import retriever
+from src.retriever.fast_path import TTLCache, normalize_query
 
 # NOTE: The original compiled module hard-coded a Groq API key on this line.
 # It has been removed for security. Provide GROQ_API_KEY via the environment
@@ -23,6 +24,34 @@ USE_RERANKER = os.getenv("USE_RERANKER", "0").lower() in ("1", "true", "yes")
 # Groq chat model. The original 'llama-3.3-70b-versatile' was decommissioned by
 # Groq; default to a currently-available model. Override via the GROQ_MODEL env var.
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+# Reasoning effort for gpt-oss models ("low" | "medium" | "high"). "low" keeps
+# latency down; the task is extracting answers from given context, which needs
+# little reasoning. Ignored by models that do not support it.
+REASONING_EFFORT = os.getenv("REASONING_EFFORT", "low")
+# Temperature 0 so the same question always gets the same answer.
+GEN_TEMPERATURE = float(os.getenv("GEN_TEMPERATURE", "0"))
+
+# Cache of complete answers for first-turn questions (no chat history).
+# Same question -> same answer instantly. Set ANSWER_CACHE_TTL=0 to disable.
+_ANSWER_CACHE_TTL = float(os.getenv("ANSWER_CACHE_TTL", str(6 * 3600)))
+_answer_cache = TTLCache(maxsize=1024, ttl=_ANSWER_CACHE_TTL)
+
+_llm_client = None
+
+
+def _get_llm():
+    """Create the generation client once and reuse it (keeps the HTTP connection warm)."""
+    global _llm_client
+    if _llm_client is None:
+        kwargs = dict(model=GROQ_MODEL, temperature=GEN_TEMPERATURE)
+        if 'gpt-oss' in GROQ_MODEL and REASONING_EFFORT:
+            kwargs['reasoning_effort'] = REASONING_EFFORT
+        try:
+            _llm_client = ChatGroq(**kwargs)
+        except Exception:
+            kwargs.pop('reasoning_effort', None)
+            _llm_client = ChatGroq(**kwargs)
+    return _llm_client
 
 
 class ChatState(TypedDict):
@@ -64,13 +93,22 @@ def _format_input(query, context_list, chat_history, response_language):
     for idx, ctx in enumerate(context_list, 1):
         text = ctx.get('context', '') if isinstance(ctx, dict) else str(ctx)
         contexts += 'Context ' + str(idx) + ':\n' + text + '\n'
-    prompt = 'You are a helpful AI assistant for Nepali government documents.\n\n'
+    prompt = 'You are SarkariSathi, an assistant for Nepali government procedures.\n\n'
     prompt += history_section + '\n'
     prompt += lang + '\n\n'
-    prompt += 'Answer ONLY using context. If not found say: यस बारेमा मलाई जानकारी छैन।\n\n'
+    prompt += (
+        'Rules:\n'
+        '1. Answer ONLY from the context below. Never use outside knowledge.\n'
+        '2. If the context does not contain the answer, reply exactly: यस बारेमा मलाई जानकारी छैन।\n'
+        '3. Copy fees, amounts, deadlines, ages, section numbers, office names and document names '
+        'exactly as written in the context. Do not round or paraphrase numbers.\n'
+        '4. Be concise: give the direct answer first, then the required documents or steps as a short list if relevant.\n'
+        '5. If the answer depends on the applicant\'s situation, state each case separately.\n\n'
+    )
     prompt += 'Context:\n' + contexts + '\n'
     prompt += 'Question: ' + query + '\n\n'
-    prompt += 'Respond as JSON: {"answer": "your answer", "source_indices": [1, 2]}'
+    prompt += ('Respond ONLY with JSON: {"answer": "your answer", "source_indices": [numbers of the '
+               'contexts you used]}')
     return prompt
 
 
@@ -199,8 +237,7 @@ def _generate_node(state):
         if state.get('error'):
             return {'answer': state['error'], 'sources': [], 'chat_history': []}
 
-        llm = ChatGroq(model=GROQ_MODEL, temperature=0.5)
-        raw_text = llm.invoke(
+        raw_text = _get_llm().invoke(
             _format_input(state['query'], state['context'], state['chat_history'], state['response_language'])
         ).content
         clean_answer = raw_text.strip()
@@ -256,6 +293,14 @@ def rag_chat(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
              alpha=DEFAULT_ALPHA, n_retrieval=DEFAULT_N_RETRIEVAL, n_generation=DEFAULT_N_GENERATION,
              session_id="default"):
     global _rag_app
+    history = _get_current_history(session_id)
+    cache_key = None
+    if not history and _ANSWER_CACHE_TTL > 0:
+        cache_key = (GROQ_MODEL, normalize_query(query))
+        cached = _answer_cache.get(cache_key)
+        if cached is not None:
+            _update_global_history(session_id, [HumanMessage(content=query), AIMessage(content=cached['answer'])])
+            return dict(cached, cached=True)
     if _rag_app is None:
         _rag_app = _build_rag_graph(faiss_index, dense_embeddings, bm25_model, all_chunks, alpha, n_retrieval, n_generation)
 
@@ -278,12 +323,16 @@ def rag_chat(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
         new_msgs = final_state.get('chat_history', [])
         if len(new_msgs) == len(initial_state['chat_history']) + 2:
             _update_global_history(session_id, new_msgs[-2:])
-        return {
+        result = {
             'answer': final_state.get('answer', 'An unknown error occurred.'),
             'sources': final_state.get('sources', []),
             'retrieved_chunk_ids': final_state.get('retrieved_chunk_ids', []),
             'reranked_chunk_ids': final_state.get('reranked_chunk_ids', []),
         }
+        # Only cache successful answers.
+        if cache_key is not None and not final_state.get('error') and not result['answer'].startswith('Error'):
+            _answer_cache.set(cache_key, result)
+        return result
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -294,6 +343,7 @@ def clear_chat_history(session_id=None):
     """Clear one session's history, or all sessions when session_id is None."""
     if session_id is None:
         _chat_histories.clear()
+        _answer_cache.clear()
     else:
         _chat_histories.pop(session_id, None)
     print(f'Chat history cleared! (session={session_id or "ALL"})')

@@ -36,3 +36,4 @@ numpy==1.26.4
 
 # Nepali text preprocessing (BM25 tokenization + stopwords)
 nepalikit==1.0.2
+pytest>=8

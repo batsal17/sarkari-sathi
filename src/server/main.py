@@ -1,7 +1,7 @@
 import os
 import re
 import json
-import pickle
+import time
 import faiss
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,17 +57,17 @@ with open(CHUNKS_PATH, "r", encoding="utf-8") as f:
     all_chunks = json.load(f)
 print(f"✅ Loaded {len(all_chunks)} chunks")
 
-# 3. Load BM25 model
-print("📝 Loading BM25 model...")
-if not os.path.exists(BM25_CORPUS_PATH):
-    raise FileNotFoundError(
-        f"BM25 corpus not found at {BM25_CORPUS_PATH}. "
-        "Please run ingest_script.py first."
-    )
-with open(BM25_CORPUS_PATH, "rb") as f:
-    bm25_corpus = pickle.load(f)
-bm25_model = BM25Okapi(bm25_corpus)
-print("✅ BM25 model loaded")
+# 3. Build BM25 index from the chunk texts with the SAME tokenizer used for
+# queries (words + character trigrams). Building it here (102 chunks, <1 s)
+# guarantees corpus and query tokenization can never drift apart.
+print("📝 Building BM25 index...")
+from src.retriever.fast_path import build_bm25
+try:
+    from src.embeddings.utils import preprocess_text as _pre
+except Exception:
+    _pre = None
+bm25_model = build_bm25(all_chunks, _pre)
+print("✅ BM25 index built")
 
 # 4. Load Dense Embeddings
 print("🔤 Loading dense embeddings...")
@@ -77,6 +77,10 @@ dense_embeddings = HuggingFaceEmbeddings(
     encode_kwargs={"normalize_embeddings": True}
 )
 print(f"✅ Dense embeddings loaded on {DEVICE}")
+
+# Warm-up: the first encode call is slow (kernel compilation / memory setup).
+# Do it at startup so the first user does not pay for it.
+dense_embeddings.embed_query("नागरिकता")
 
 # 5. Pre-load Reranker (only when enabled; off by default to match the report)
 from src.generator.generator import USE_RERANKER
@@ -134,6 +138,7 @@ def chat(req: ChatRequest):
     session_id = (req.session_id or "default").strip() or "default"
 
     try:
+        t0 = time.time()
         result = rag_chat(
             faiss_index=faiss_index,
             query=query,
@@ -149,6 +154,8 @@ def chat(req: ChatRequest):
         if isinstance(result, str):
             return {"reply": result, "sources": []}
 
+        print(f"⏱️ /chat answered in {time.time() - t0:.2f}s"
+              f"{' (cache)' if result.get('cached') else ''}")
         return {
             "reply": result.get("answer", result.get("reply", "माफ गर्नुहोस्, केही समस्या आयो।")),
             "sources": result.get("sources", []),
