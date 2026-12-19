@@ -43,14 +43,18 @@ time-consuming. SarkariSathi addresses this by:
 
 ### *Embedding & Retrieval*
 
--   Embedding Model: BAAI/bge-m3 (1024d)
--   Hybrid retrieval: Dense vectors (FAISS) + BM25, α = 0.5, filtered by
-    document type; top-7 retrieved, top-3 passed to generation
--   Reranker: jinaai/jina-reranker-v2-base-multilingual (evaluated but
-    **disabled by default** for latency; enable with `USE_RERANKER=1`)
--   LLM: Groq Llama-3.3-70B in the evaluated system. Groq has since
+-   Embedding model: BAAI/bge-m3 (1024-d dense)
+-   Hybrid retrieval: dense (FAISS) + BM25, α = 0.5, filtered by the
+    query's document type; the rewritten and the original query are both
+    searched and merged; top-7 retrieved, top-3 passed to generation
+-   Reranker: jinaai/jina-reranker-v2-base-multilingual (evaluated; it did
+    not improve answer quality, so it is **off by default**; enable with
+    `USE_RERANKER=1`)
+-   LLM (Groq): Llama-3.3-70B in the evaluated system. Groq has since
     retired that model, so the code now defaults to `openai/gpt-oss-120b`
     (override with `GROQ_MODEL`)
+-   Chunking: Gemini 2.5 Flash, section-aware (see
+    `src/preprocessing/chunking.ipynb`), with Preeti→Unicode conversion
 
 ### *Frontend*
 
@@ -159,45 +163,63 @@ python -m src.embeddings.ingest_script
 
 ## 📚 Dataset
 
-Knowledge base consists of official Nepali government documents
-regarding:
+The shipped index (`src/embeddings/faiss_store/`) contains **102 chunks**:
 
--   Citizenship acts & regulations
--   Passport rules & guidelines
--   Birth registration guidelines
--   National ID guidelines
--   Municipal citizen charters
+| Source | Document type | Chunks |
+|---|---|---|
+| Citizenship Act | citizenship | 30 |
+| Citizenship process documents | citizenship | 14 |
+| Citizenship FAQs (MoHA) | citizenship | 9 |
+| Passport guide & FAQs | passport | 49 |
 
-Documents are chunked with metadata (type, section, tags, source links)
-for precise retrieval (~335 chunks).
+Birth-registration chunks (17) are prepared in `data/processed/` and are
+included when the index is rebuilt with `python -m src.embeddings.ingest_script`.
 
-### *Evaluation Data*
+Each chunk carries metadata (document type, section, tags, cross-references,
+source link) used for filtering and citations.
 
--   110 curated English Q&A pairs (72 citizenship, 38 passport)
--   Reference answers written from the official documents
--   An earlier Phase 1 evaluation used 28 Q&A pairs
+## 📊 Evaluation
 
-## 📊 Performance
+All numbers below are recomputed from the per-question results by
+`python -m src.evaluation.summarize_results`; see
+[`src/evaluation_results/RESULTS.md`](src/evaluation_results/RESULTS.md).
 
-Best configuration (α = 0.5, top-7 retrieval, top-3 to generation, no
-reranker):
+-   **Questions:** 28 development (18 citizenship, 10 passport) and 15
+    held-out test questions, all in Nepali, in `data/qa/`
+-   **Answer score:** each answer rated 0–1 against a reference answer by an
+    LLM judge (Gemini 2.5 Flash)
+-   **Recall@7 / Precision@7:** against manually labelled relevant chunks
 
-| Config | α | Retrieval | Reranker | Answer Quality | Citation Accuracy |
-|---|---|---|---|---|---|
-| Baseline | 0.75 | 5 | No | 78.6% | 95% |
-| A | 0.5 | 5 | No | 76.9% | 97% |
-| **B (production)** | 0.5 | 7 | No | **83.2%** | **99%** |
-| C | 0.5 | 7 | Yes | 80.8% | 98% |
+Development set (top-7 retrieval, top-3 to generation):
 
-Warm-run latency is about 1.2 s. Full details are in the project report.
+| Configuration | α | Reranker | Answer score | Recall@7 |
+|---|---|---|---|---|
+| Dense only | 1.0 | No | 78.9% | 89.9% |
+| Hybrid | 0.75 | No | 84.1% | 90.2% |
+| **Hybrid (default)** | **0.5** | **No** | **87.1%** | **90.2%** |
+| Hybrid + Jina | 0.75 | Yes | 83.4% | 88.5% |
+| Hybrid + Jina | 0.5 | Yes | 85.0% | 90.2% |
+
+Held-out test set (α = 0.5 with reranker): **89.3%** answer score,
+**88.9%** Recall@7.
+
+Main findings: hybrid search clearly beats dense-only retrieval, mostly on
+passport questions (73.0% → 87–88%), and document-type filtering plus top-7
+retrieval gave the largest gains during development. The reranker did not
+help. Because the LLM judge runs at temperature 0.5, differences of 1–3
+points between configurations are within run-to-run noise.
+
+After the evaluation, the retrieval stack was moved to GPU (MPS) and a
+local FAISS index, bringing warm-run response time to about 1.2 s.
 
 ## ⚠️ Current Scope & Limitations
 
--   Covers citizenship, passport, birth registration and national ID;
-    only citizenship and passport were evaluated
--   Evaluation used English questions; native Nepali queries are not yet
-    formally evaluated
--   Evaluation set is small (110 pairs)
+-   Indexed documents cover citizenship and passport; birth registration is
+    prepared but not in the shipped index
+-   Evaluation questions are in Nepali; English queries (translated to
+    Nepali before retrieval) are not formally evaluated
+-   Small evaluation set (28 + 15 questions) and an LLM judge rather than
+    human raters
 
 ## 🛣️ Roadmap
 
