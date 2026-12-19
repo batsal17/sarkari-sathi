@@ -16,6 +16,9 @@ from src.retriever.retriever import retriever
 DEFAULT_N_RETRIEVAL = 7
 DEFAULT_N_GENERATION = 3
 DEFAULT_ALPHA = 0.5
+# Jina reranker was evaluated (report Config C) but is off in production for latency.
+# Set USE_RERANKER=1 to enable it.
+USE_RERANKER = os.getenv("USE_RERANKER", "0").lower() in ("1", "true", "yes")
 
 # Groq chat model. The original 'llama-3.3-70b-versatile' was decommissioned by
 # Groq; default to a currently-available model. Override via the GROQ_MODEL env var.
@@ -90,7 +93,7 @@ def _retrieve_node(state, faiss_index, dense_embeddings, bm25_model, all_chunks,
             n_retrieval=n_retrieval,
             n_generation=n_generation,
             alpha=alpha,
-            use_reranker=True,
+            use_reranker=USE_RERANKER,
         )
 
         # retriever() returns a 4-tuple; on failure the first element is an error

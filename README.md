@@ -44,8 +44,13 @@ time-consuming. SarkariSathi addresses this by:
 ### *Embedding & Retrieval*
 
 -   Embedding Model: BAAI/bge-m3 (1024d)
--   Hybrid retrieval: Dense vectors + BM25 sparse search
--   Reranker: jinaai/jina-reranker-v2-base-multilingual
+-   Hybrid retrieval: Dense vectors (FAISS) + BM25, α = 0.5, filtered by
+    document type; top-7 retrieved, top-3 passed to generation
+-   Reranker: jinaai/jina-reranker-v2-base-multilingual (evaluated but
+    **disabled by default** for latency; enable with `USE_RERANKER=1`)
+-   LLM: Groq Llama-3.3-70B in the evaluated system. Groq has since
+    retired that model, so the code now defaults to `openai/gpt-oss-120b`
+    (override with `GROQ_MODEL`)
 
 ### *Frontend*
 
@@ -159,34 +164,40 @@ regarding:
 
 -   Citizenship acts & regulations
 -   Passport rules & guidelines
--   Government FAQs
--   Procedural guides & forms
+-   Birth registration guidelines
+-   National ID guidelines
+-   Municipal citizen charters
 
 Documents are chunked with metadata (type, section, tags, source links)
-for precise retrieval.
+for precise retrieval (~335 chunks).
 
 ### *Evaluation Data*
 
--   28 QA pairs for evaluation
--   15 QA pairs for testing
--   Manually labeled chunks as ground truth
+-   110 curated English Q&A pairs (72 citizenship, 38 passport)
+-   Reference answers written from the official documents
+-   An earlier Phase 1 evaluation used 28 Q&A pairs
 
 ## 📊 Performance
 
-Our best configuration:
+Best configuration (α = 0.5, top-7 retrieval, top-3 to generation, no
+reranker):
 
--   *85.77% / 89.3%* Answer Correctness (eval/test)
--   *90.23% / 88.9%* Recall@7
--   Uses hybrid search (50-50 dense/sparse split) with document-type
-    filtering + reranking
+| Config | α | Retrieval | Reranker | Answer Quality | Citation Accuracy |
+|---|---|---|---|---|---|
+| Baseline | 0.75 | 5 | No | 78.6% | 95% |
+| A | 0.5 | 5 | No | 76.9% | 97% |
+| **B (production)** | 0.5 | 7 | No | **83.2%** | **99%** |
+| C | 0.5 | 7 | Yes | 80.8% | 98% |
 
-Tested on *43* real-world citizenship/passport queries.
+Warm-run latency is about 1.2 s. Full details are in the project report.
 
 ## ⚠️ Current Scope & Limitations
 
--   Supports only citizenship and passport procedures
--   Optimized for Nepali retrieval; English translation may vary
--   Evaluation dataset is relatively small
+-   Covers citizenship, passport, birth registration and national ID;
+    only citizenship and passport were evaluated
+-   Evaluation used English questions; native Nepali queries are not yet
+    formally evaluated
+-   Evaluation set is small (110 pairs)
 
 ## 🛣️ Roadmap
 

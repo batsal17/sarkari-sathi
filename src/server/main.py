@@ -78,9 +78,11 @@ dense_embeddings = HuggingFaceEmbeddings(
 )
 print(f"✅ Dense embeddings loaded on {DEVICE}")
 
-# 5. Pre-load Reranker
-print("🔄 Pre-loading reranker model...")
-initialize_reranker()
+# 5. Pre-load Reranker (only when enabled; off by default to match the report)
+from src.generator.generator import USE_RERANKER
+if USE_RERANKER:
+    print("🔄 Pre-loading reranker model...")
+    initialize_reranker()
 print("✅ All models loaded successfully!")
 
 # ============================================

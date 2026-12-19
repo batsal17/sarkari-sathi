@@ -220,7 +220,7 @@ def extract_subsections_with_llm(chunk_content, section, subsections):
 
 
 def retriever(faiss_index, query, dense_embeddings, bm25_model, all_chunks,
-              chat_history='', n_retrieval=7, n_generation=3, alpha=0.5, use_reranker=True):
+              chat_history='', n_retrieval=7, n_generation=3, alpha=0.5, use_reranker=False):
     try:
         t0 = time.time()
         processed = process_query_unified(query, chat_history)
